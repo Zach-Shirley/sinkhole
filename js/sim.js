@@ -601,7 +601,9 @@ export class Sim {
 
   regrow(dt) {
     this._regrowT = (this._regrowT || 0) - dt;
-    for (const o of this.objects) if (o.state === 3) { o.grow = Math.min(1, o.grow + dt * 2.5); if (o.grow >= 1) o.state = 0; }
+    if (this.regrowing && this.regrowing.length) {
+      this.regrowing = this.regrowing.filter((o) => { if (o.state !== 3) return false; o.grow = Math.min(1, o.grow + dt * 2.5); if (o.grow >= 1) { o.state = 0; (this._justGrown = this._justGrown || []).push(o); return false; } return true; });
+    }
     if (this._regrowT > 0) return;
     this._regrowT = 1;
     const keep = [];
@@ -615,6 +617,7 @@ export class Sim {
       }
       if (!clear) { o.respawnAt = this.t + 5; keep.push(o); continue; }
       o.state = 3; o.grow = 0; o.y = 0; o.vy = 0; o.tilt = 0;
+      (this.regrowing = this.regrowing || []).push(o);
       this.events.push({ k: 'regrow', obj: o });
     }
     this.gone = keep;

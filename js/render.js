@@ -492,7 +492,8 @@ export class Renderer {
   render(dt, sim, cosmetic, time) {
     // falling + regrowing objects
     for (const o of sim.falling) this.updateObj(o);
-    for (const o of sim.objects) if (o.state === 3) this.updateObj(o);
+    if (sim.regrowing) for (const o of sim.regrowing) this.updateObj(o);
+    if (sim._justGrown) { for (const o of sim._justGrown) this.updateObj(o); sim._justGrown.length = 0; }
     if (sim.movers) for (const o of sim.movers) if (o.state === 0) this.updateObj(o);
     this.updatePuffs(dt);
     for (const parts of this.meshes) for (const p of parts) p.instanceMatrix.needsUpdate = true;
