@@ -444,8 +444,17 @@ export class Sim {
     return h;
   }
 
+  tallNear(x, z, rad) {
+    const c0x = Math.max(0, ((x - rad - 12 + HALF) / CELL) | 0), c1x = Math.min(GN - 1, ((x + rad + 12 + HALF) / CELL) | 0);
+    const c0z = Math.max(0, ((z - rad - 12 + HALF) / CELL) | 0), c1z = Math.min(GN - 1, ((z + rad + 12 + HALF) / CELL) | 0);
+    for (let cz = c0z; cz <= c1z; cz++) for (let cx = c0x; cx <= c1x; cx++) for (const o of this.grid[cz * GN + cx]) {
+      if (o.state === 0 && o.h > 3.5 && Math.hypot(o.x - x, o.z - z) < o.fit + rad) return true;
+    }
+    return false;
+  }
+
   placeSafe(h, center = false) {
-    let best = null, bestScore = -1;
+    let best = null, bestScore = -Infinity;
     for (let k = 0; k < 30; k++) {
       const x = center && k < 10 ? (this.rand() - 0.5) * 120 : (this.rand() - 0.5) * (SIZE - 20);
       const z = center && k < 10 ? (this.rand() - 0.5) * 120 : (this.rand() - 0.5) * (SIZE - 20);
@@ -456,6 +465,8 @@ export class Sim {
         const weight = o.r > h.r ? d : d + 15;
         if (weight < score) score = weight;
       }
+      // don't drop a fresh hole under a roof where nobody can see it
+      if (this.tallNear(x, z, h.r + 4)) score = Math.min(score, 0) - 60;
       if (score > 25) { best = [x, z]; break; }
       if (score > bestScore) { bestScore = score; best = [x, z]; }
     }

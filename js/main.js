@@ -1,4 +1,4 @@
-import { Sim, TYPES, T, ROUND_TIME, DIFFS, HALF, FIT_RATIO } from './sim.js';
+import { Sim, TYPES, T, ROUND_TIME, DIFFS, HALF, FIT_RATIO, START_R } from './sim.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
 import { ACH, COS, load, save, cosUnlocked, dailySpec, dayKey, prevDayKey } from './meta.js';
@@ -38,6 +38,7 @@ const keys = new Set();
 let mouse = null, joy = null;
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  if (k === 'escape' && !$('sheet').classList.contains('hidden')) { $('sheet').classList.add('hidden'); e.preventDefault(); return; }
   if ((k === 'escape' || k === 'p') && (state === 'play' || state === 'pause')) { togglePause(); e.preventDefault(); return; }
   if (k === 'm') { toggleMute(); return; }
   if (k === 'enter' && (state === 'menu' || state === 'over')) { startRound(); return; }
@@ -120,11 +121,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 
 function toggleMute() {
   S.muted = !S.muted; save(S); audio.setMuted(S.muted || forceMute);
-  $('btnMute').textContent = S.muted ? '🔇' : '🔊';
-  $('btnMuteMenu').textContent = 'Sound: ' + (S.muted ? 'off' : 'on');
+  $('btnMute').textContent = S.muted || forceMute ? '🔇' : '🔊';
+  $('btnMuteMenu').textContent = 'Sound: ' + (S.muted ? 'off' : 'on') + (forceMute ? ' (muted by link)' : '');
 }
-$('btnMute').textContent = S.muted ? '🔇' : '🔊';
-$('btnMuteMenu').textContent = 'Sound: ' + (S.muted ? 'off' : 'on');
+$('btnMute').textContent = S.muted || forceMute ? '🔇' : '🔊';
+$('btnMuteMenu').textContent = 'Sound: ' + (S.muted ? 'off' : 'on') + (forceMute ? ' (muted by link)' : '');
 
 // size thresholds for the 'next thing you can swallow' hint
 const TIERS = ['bench', 'stall', 'tree', 'forklift', 'car', 'van', 'lighthouse', 'droptower', 'container', 'fountain', 'boat', 'carousel', 'crane', 'bus', 'house', 'shop', 'apt', 'warehouse', 'office', 'silo', 'tower', 'coaster', 'ship', 'terminal', 'ferris', 'castle']
@@ -259,7 +260,8 @@ function endRound() {
   sim.updateBoard();
   const rank = p.alive ? sim.rankOf(p) : sim.board.length + 1;
   const timed = sim.mode === 'timed';
-  const size = timed ? p.r * 2 : p.peak * 2;
+  // swallowed right before the bell: you'd respawn at start size, so count that, not an empty hole
+  const size = timed ? (p.alive ? p.r : START_R) * 2 : p.peak * 2;
   S.stats.rounds++;
   if (timed && rank === 1) { S.stats.wins++; unlock('win'); if (sim.diffKey === 'hard') unlock('winHard'); }
   if (timed && rank <= 3 && round.patched === 0) unlock('getaway');
@@ -269,7 +271,7 @@ function endRound() {
     const d = round.daily, D = S.daily;
     if (D.date !== d.key) { D.date = d.key; D.best = 0; D.rank = 0; D.tries = 0; }
     D.tries++;
-    if (size > D.best) { D.best = size; newBest = true; }
+    if (size > D.best) { D.best = size; newBest = size > START_R * 2 + 0.05; }
     if (!D.rank || rank < D.rank) D.rank = rank;
     if (D.last !== d.key) { D.streak = D.last === prevDayKey(d.key) ? D.streak + 1 : 1; D.last = d.key; }
     unlock('daily');
@@ -277,7 +279,7 @@ function endRound() {
   } else {
     const key = bestKey(sim.mode, sim.diffKey, sim.map);
     const prev = S.best[key];
-    if (!prev || size > prev.size) { newBest = true; }
+    if ((!prev || size > prev.size) && size > START_R * 2 + 0.05) { newBest = true; }
     S.best[key] = {
       size: Math.max(size, prev?.size || 0),
       rank: Math.min(timed ? rank : 99, prev?.rank || 99),
