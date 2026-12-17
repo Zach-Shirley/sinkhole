@@ -229,6 +229,11 @@ export class Renderer {
     this.rims = new THREE.InstancedMesh(ring, new THREE.MeshBasicMaterial({ color: '#ffffff' }), cap);
     this.rims.frustumCulled = false;
     this.scene.add(this.rims);
+    // x-ray rims: drawn through buildings so a hole behind a tower is still visible
+    const xr = new THREE.RingGeometry(0.96, 1.1, 56); xr.rotateX(-Math.PI / 2);
+    this.xrims = new THREE.InstancedMesh(xr, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthTest: false, depthWrite: false }), cap);
+    this.xrims.frustumCulled = false; this.xrims.renderOrder = 10;
+    this.scene.add(this.xrims);
     // soft outer glow for the player's cosmetic
     const glowG = new THREE.RingGeometry(1.0, 1.35, 56); glowG.rotateX(-Math.PI / 2); glowG.translate(0, 0.03, 0);
     const n = glowG.attributes.position.count, al = new Float32Array(n * 3);
@@ -461,16 +466,19 @@ export class Renderer {
       M.makeScale(r, 1, r); M.setPosition(h.x, 0, h.z);
       this.discs.setMatrixAt(k, M);
       this.rims.setMatrixAt(k, M);
+      this.xrims.setMatrixAt(k, M);
       M.makeScale(r * 0.999, pitDepth(r), r * 0.999); M.setPosition(h.x, 0, h.z);
       this.pits.setMatrixAt(k, M);
       if (h.player) this.cosmeticColor(cosmetic, time, col); else col.set(h.rim);
       if (h.spawnT > 0 && Math.floor(time * 8) % 2) col.multiplyScalar(0.4);
       this.rims.setColorAt(k, col);
+      this.xrims.setColorAt(k, col);
       k++;
     }
-    this.discs.count = this.pits.count = this.rims.count = k;
-    this.discs.instanceMatrix.needsUpdate = this.pits.instanceMatrix.needsUpdate = this.rims.instanceMatrix.needsUpdate = true;
+    this.discs.count = this.pits.count = this.rims.count = this.xrims.count = k;
+    this.discs.instanceMatrix.needsUpdate = this.pits.instanceMatrix.needsUpdate = this.rims.instanceMatrix.needsUpdate = this.xrims.instanceMatrix.needsUpdate = true;
     if (this.rims.instanceColor) this.rims.instanceColor.needsUpdate = true;
+    if (this.xrims.instanceColor) this.xrims.instanceColor.needsUpdate = true;
 
     const p = sim.player;
     const glowOn = p.alive && cosmetic && cosmetic.glow;
@@ -503,7 +511,7 @@ export class Renderer {
     const aspect = this.camera.aspect || 1;
     const portrait = Math.max(1, Math.pow(0.95 / aspect, 0.75));
     const dist = (20 + r * 6) * portrait * this.zoom;
-    const pitch = 1.08; // ~62 degrees
+    const pitch = 1.15; // ~66 degrees
     const tx = view.x, tz = view.z;
     const want = this.tmpV.set(tx, Math.sin(pitch) * dist, tz + Math.cos(pitch) * dist);
     const k2 = Math.min(1, dt * 6);

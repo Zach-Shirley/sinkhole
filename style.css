@@ -106,5 +106,5 @@ h2 { margin: 2px 0 8px; font-size: 28px; }
   #crewWarn { top: auto; bottom: 74px; font-size: 13px; }
   #hint { bottom: 160px; font-size: 14px; }
   .logo { font-size: 32px; }
-  #toasts { top: 104px; width: 90vw; }
+  #toasts { top: 150px; width: 90vw; }
 }
