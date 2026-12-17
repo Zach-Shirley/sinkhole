@@ -63,7 +63,7 @@ const BOT_RIMS = ['#8d99a6', '#a88a6a', '#7f9c7a', '#9b7fa0', '#6f8fb0', '#b07a6
 export const DIFFS = {
   easy: { bots: 18, skill: [0.2, 0.55], aggr: 0.25, crewEvery: 30, crewMax: 1, crewSpeed: 11 },
   normal: { bots: 26, skill: [0.35, 0.8], aggr: 0.45, crewEvery: 22, crewMax: 2, crewSpeed: 12.5 },
-  hard: { bots: 36, skill: [0.5, 0.95], aggr: 0.6, crewEvery: 15, crewMax: 3, crewSpeed: 14 },
+  hard: { bots: 36, skill: [0.5, 0.95], aggr: 0.58, crewEvery: 15, crewMax: 3, crewSpeed: 14 },
 };
 export const ROUND_TIME = 150;
 
@@ -589,7 +589,10 @@ export class Sim {
         if (!o.counted && h.alive) { h.area += o.val; h.eaten++; this.events.push({ k: 'eat', obj: o, hole: h }); }
         o.state = 2; o.owner = null;
         const f = o.fit;
-        o.respawnAt = this.t + (f < 1 ? 25 + this.rand() * 20 : f < 4 ? 45 + this.rand() * 35 : 90 + this.rand() * 60);
+        // regrow sooner when the city is thin, so long Endless runs keep food around
+        this.goneCount = (this.goneCount || 0) + 1;
+        const thin = this.goneCount / this.objects.length > 0.4 ? 0.5 : 1;
+        o.respawnAt = this.t + thin * (f < 1 ? 10 + this.rand() * 8 : f < 4 ? 20 + this.rand() * 15 : 45 + this.rand() * 30);
         // object goes back to its home spot when it regrows
         o.x = o.hx; o.z = o.hz; this.moveCell(o);
         this.gone.push(o);
@@ -613,10 +616,10 @@ export class Sim {
       for (const h of this.holes) {
         if (!h.alive) continue;
         const d = Math.hypot(h.x - o.x, h.z - o.z);
-        if (d < h.r + o.fit + 6) { clear = false; break; }
+        if (d < h.r + o.fit + 3) { clear = false; break; }
       }
-      if (!clear) { o.respawnAt = this.t + 5; keep.push(o); continue; }
-      o.state = 3; o.grow = 0; o.y = 0; o.vy = 0; o.tilt = 0;
+      if (!clear) { o.respawnAt = this.t + 2; keep.push(o); continue; }
+      o.state = 3; o.grow = 0; o.y = 0; o.vy = 0; o.tilt = 0; this.goneCount--;
       (this.regrowing = this.regrowing || []).push(o);
       this.events.push({ k: 'regrow', obj: o });
     }
