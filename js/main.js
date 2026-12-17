@@ -179,7 +179,7 @@ function openSheet(kind) {
     $('sheetTitle').textContent = `Awards ${ACH.filter((a) => S.ach[a.id]).length}/${ACH.length}`;
     body.innerHTML = ACH.map((a) => {
       const c = COS.find((x) => x.ach === a.id);
-      return `<div class="ach ${S.ach[a.id] ? 'got' : ''}"><div class="ic">${S.ach[a.id] ? '★' : '·'}</div><div class="tx"><b>${a.name}</b>${a.desc}${c ? `<div class="rw">Unlocks rim: ${c.name}</div>` : ''}</div></div>`;
+      return `<div class="ach ${S.ach[a.id] ? 'got' : ''}"><div class="ic">${S.ach[a.id] ? '★' : '🔒'}</div><div class="tx"><b>${a.name}${S.ach[a.id] ? '' : ' <span class="lk">Locked</span>'}</b>${a.desc}${c ? `<div class="rw">Unlocks rim: ${c.name}</div>` : ''}</div></div>`;
     }).join('') + `<p style="color:var(--mute);font-size:13px">Lifetime: ${S.stats.eaten.toLocaleString()} things swallowed · ${S.stats.rivals} rivals · ${S.stats.wins} wins in ${S.stats.rounds} rounds</p>`;
   } else {
     $('sheetTitle').textContent = 'How to play';
@@ -234,6 +234,8 @@ function startRound() {
   state = 'play';
   $('btnDash').classList.toggle('hidden', !isTouch);
   $('timer').classList.toggle('low', false);
+  $('timer').classList.toggle('up', sim.mode !== 'timed');
+  $('timer').innerHTML = sim.mode === 'timed' ? fmtTime(sim.timeLeft) : '<small>ALIVE</small>0:00';
   const hint = $('hint');
   hint.innerHTML = isTouch ? 'Drag anywhere to steer · swallow anything smaller than your hole' : 'Point the mouse (or WASD) to steer · swallow anything smaller than your hole';
   hint.classList.remove('hidden');
@@ -392,7 +394,7 @@ let boardT = 0;
 function updateHud(dt) {
   const p = sim.player;
   if (sim.mode === 'timed') { $('timer').textContent = fmtTime(sim.timeLeft); $('timer').classList.toggle('low', sim.timeLeft <= 10); }
-  else $('timer').textContent = fmtTime(sim.t);
+  else $('timer').innerHTML = '<small>ALIVE</small>' + fmtTime(sim.t);
   boardT -= dt;
   if (boardT <= 0) {
     boardT = 0.3;

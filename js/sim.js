@@ -90,6 +90,7 @@ export const DIFFS = {
 export const MAPS = ['city', 'harbour', 'fair'];
 export const MAP_TUNE = { harbour: { normal: { aggr: 0.42 } } };
 export const ROUND_TIME = 150;
+export const GRACE = 15, SMALL_R = 4, SMALL_BONUS = 1.2;
 
 export const speedOf = (r) => 10 + 0.7 * Math.sqrt(r);
 export const pitDepth = (r) => 3 + r * 2.2;
@@ -619,7 +620,8 @@ export class Sim {
       if (closeThreat && s > 0.55) this.tryDash(h);
       return;
     }
-    if (prey && this.rand() < h.aggr) {
+    // grace period: nobody goes hole-hunting in the first 15 s, so a new player can find their feet
+    if (prey && this.t >= GRACE && this.rand() < h.aggr) {
       h.goal = 'chase'; h.prey = prey;
       const d = Math.hypot(prey.x - h.x, prey.z - h.z);
       if (d < h.r + 6 && s > 0.6 && h.r > prey.r * 1.3) this.tryDash(h);
@@ -694,12 +696,12 @@ export class Sim {
       if (!o.counted && o.y < -o.h * 0.5) {
         o.counted = true;
         if (h.alive) {
-          h.area += o.val; h.eaten++;
+          h.area += this.gain(h, o); h.eaten++;
           this.events.push({ k: 'eat', obj: o, hole: h });
         }
       }
       if (o.y < -(o.h + pitDepth(h.r) * 0.9) || o.ft > 3) {
-        if (!o.counted && h.alive) { h.area += o.val; h.eaten++; this.events.push({ k: 'eat', obj: o, hole: h }); }
+        if (!o.counted && h.alive) { h.area += this.gain(h, o); h.eaten++; this.events.push({ k: 'eat', obj: o, hole: h }); }
         o.state = 2; o.owner = null;
         const f = o.fit;
         // regrow sooner when the city is thin, so long Endless runs keep food around
@@ -756,6 +758,9 @@ export class Sim {
       }
     }
   }
+
+  // the player's hole grows a little faster while it is small (start and after a respawn)
+  gain(h, o) { return h.player && h.r < SMALL_R ? o.val * SMALL_BONUS : o.val; }
 
   killHole(small, big) {
     const wasLeader = this.leader === small;

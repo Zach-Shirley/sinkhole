@@ -117,3 +117,9 @@ h2 { margin: 2px 0 8px; font-size: 28px; }
 .daily .cond { color: #ffb46b; font-weight: 700; }
 .seg.off { opacity: .35; pointer-events: none; }
 #btnCopy { margin-top: 8px; }
+
+#timer.up { color: #8ff0d2; border-color: rgba(143, 240, 210, .35); }
+#timer small { font-size: 10px; letter-spacing: .12em; font-weight: 800; opacity: .8; margin-right: 6px; vertical-align: 2px; }
+.ach:not(.got) .ic { font-size: 14px; opacity: .75; }
+.ach:not(.got) .tx b { color: #c9bfc3; }
+.ach .lk { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9a8f93; border: 1px solid rgba(255,255,255,.15); border-radius: 6px; padding: 1px 5px; vertical-align: 2px; }
