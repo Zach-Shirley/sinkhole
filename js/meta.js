@@ -22,6 +22,8 @@ export const ACH = [
   { id: 'getaway', name: 'Clean Getaway', desc: 'Finish a timed round in the top 3 without being patched.' },
   { id: 'endless5', name: 'Bottomless', desc: 'Survive 5 minutes in Endless.' },
   { id: 'thousand', name: 'Grand Appetite', desc: 'Swallow 1,000 things in total.' },
+  { id: 'crane', name: 'Heavy Lifting', desc: 'Swallow a dock crane in the Harbour.' },
+  { id: 'lighthouse', name: 'Lights Out', desc: 'Swallow the Harbour lighthouse.' },
   { id: 'combo50', name: 'Chain Reaction', desc: 'Chain 50 swallows, each within 1.2 s of the last.' },
 ];
 
@@ -37,6 +39,8 @@ export const COS = [
   { id: 'void', name: 'Void', color: '#9b5cff', glow: true, pulse: true, ach: 'tower' },
   { id: 'gold', name: 'Royal Gold', color: '#ffc83a', glow: true, ach: 'win' },
   { id: 'ice', name: 'Ice', color: '#a8e8ff', glow: true, ach: 'endless5' },
+  { id: 'seaglass', name: 'Sea Glass', color: '#3fd9c0', glow: true, ach: 'crane' },
+  { id: 'beacon', name: 'Beacon', color: '#ffe08a', glow: true, pulse: true, ach: 'lighthouse' },
   { id: 'candy', name: 'Candy', color: '#ff5fd2', glow: true, ach: 'combo50' },
   { id: 'ghost', name: 'Ghost', color: '#ffffff', glow: true, pulse: true, ach: 'thousand' },
   { id: 'rainbow', name: 'Rainbow', color: '#ffffff', glow: true, rainbow: true, ach: 'winHard' },
@@ -44,7 +48,7 @@ export const COS = [
 
 function defaults() {
   return {
-    ver: 1, ach: {}, cos: 'crimson', mode: 'timed', diff: 'normal', muted: false, name: '',
+    ver: 1, ach: {}, cos: 'crimson', mode: 'timed', diff: 'normal', map: 'city', muted: false, name: '',
     stats: { eaten: 0, rivals: 0, rounds: 0, wins: 0, patched: 0, bestSize: 0, timePlayed: 0 },
     best: {}, // "mode:diff" -> { size, rank, time }
     hintSeen: false,

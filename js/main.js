@@ -18,7 +18,7 @@ try { R = new Renderer(gl); } catch (e) {
   throw e;
 }
 
-let sim = null, state = 'menu', round = null;
+let sim = null, state = 'menu', round = null, round_present = new Set();
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 
 // ---------- layout ----------
@@ -95,7 +95,8 @@ function setSeg(id, val) { for (const b of $(id).children) b.classList.toggle('o
 function bindSeg(id, key) {
   for (const b of $(id).children) b.addEventListener('click', () => { audio.init(); audio.click(); S[key] = b.dataset.v; save(S); setSeg(id, S[key]); refreshMenu(); });
 }
-bindSeg('segMode', 'mode'); bindSeg('segDiff', 'diff');
+bindSeg('segMode', 'mode'); bindSeg('segDiff', 'diff'); bindSeg('segMap', 'map');
+for (const b of $('segMap').children) b.addEventListener('click', () => attract());
 $('btnPlay').addEventListener('click', () => { audio.init(); startRound(); });
 $('btnAgain').addEventListener('click', () => { audio.init(); startRound(); });
 $('btnRestart').addEventListener('click', () => startRound());
@@ -122,19 +123,22 @@ $('btnMute').textContent = S.muted ? '🔇' : '🔊';
 $('btnMuteMenu').textContent = 'Sound: ' + (S.muted ? 'off' : 'on');
 
 // size thresholds for the 'next thing you can swallow' hint
-const TIERS = ['bench', 'tree', 'car', 'van', 'fountain', 'bus', 'house', 'shop', 'apt', 'office', 'tower']
-  .map((k) => { const t = TYPES[T[k]]; return { label: t.label, r: t.fit / FIT_RATIO + 0.02 }; }).sort((a, b) => a.r - b.r);
+const TIERS = ['bench', 'tree', 'forklift', 'car', 'van', 'lighthouse', 'container', 'fountain', 'boat', 'crane', 'bus', 'house', 'shop', 'apt', 'warehouse', 'office', 'tower']
+  .filter((k) => T[k] !== undefined)
+  .map((k) => { const t = TYPES[T[k]]; return { id: t.id, label: t.label, r: t.fit / FIT_RATIO + 0.02 }; }).sort((a, b) => a.r - b.r);
+// city keeps the original keys so old saves' bests still show
+const bestKey = (mode, diff, map) => mode + ':' + diff + (map === 'harbour' ? ':harbour' : '');
 const fmtSize = (r) => (r * 2).toFixed(r * 2 < 10 ? 1 : 0) + ' m';
 const fmtTime = (t) => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
 function refreshMenu() {
-  setSeg('segMode', S.mode); setSeg('segDiff', S.diff);
+  setSeg('segMode', S.mode); setSeg('segDiff', S.diff); setSeg('segMap', S.map);
   const got = ACH.filter((a) => S.ach[a.id]).length;
   $('awardCount').textContent = `${got}/${ACH.length}`;
-  const b = S.best[S.mode + ':' + S.diff];
+  const b = S.best[bestKey(S.mode, S.diff, S.map)];
   $('bestLine').textContent = b ? (S.mode === 'timed'
-    ? `Best on ${S.diff}: ${fmtSize(b.size / 2)} · best finish #${b.rank}`
-    : `Best on ${S.diff}: ${fmtSize(b.size / 2)} · survived ${fmtTime(b.time)}`) : 'Tip: anything smaller than your hole falls in.';
+    ? `Best (${S.map}, ${S.diff}): ${fmtSize(b.size / 2)} · best finish #${b.rank}`
+    : `Best (${S.map}, ${S.diff}): ${fmtSize(b.size / 2)} · survived ${fmtTime(b.time)}`) : 'Tip: anything smaller than your hole falls in.';
 }
 
 function openSheet(kind) {
@@ -168,6 +172,7 @@ function openSheet(kind) {
       <p><b>Hole eats hole.</b> A hole clearly bigger than yours can swallow you whole. Get bigger, then hunt them.</p>
       <p><b>Dash.</b> ${isTouch ? 'The DASH button' : 'Space, Shift or right-click'} gives a burst of speed for a sliver of your size.</p>
       <p><b>Road crews.</b> The city sends repair trucks after whoever is in 1st place. A truck patches the first hole it reaches and shrinks it by a fifth. Lead it over a rival and they get patched instead.</p>
+      <p><b>Maps.</b> City has a downtown of skyscrapers. Harbour has an old town, a market square, warehouses, boatyards and container docks with cranes and a lighthouse on the quay.</p>
       <p><b>Modes.</b> Round: biggest hole at the bell wins; if you're swallowed you respawn small. Endless: one life, see how big you get.</p>
       <p>${isTouch ? '' : 'P or Esc pauses, M mutes.'}</p></div>`;
   }
@@ -201,7 +206,8 @@ function startRound() {
   $('hud').classList.remove('hidden');
   $('toasts').innerHTML = '';
   const cos = COS.find((c) => c.id === S.cos && cosUnlocked(S, c)) || COS[0];
-  sim = new Sim({ mode: S.mode, diff: S.diff, rim: cos.color });
+  sim = new Sim({ mode: S.mode, diff: S.diff, map: S.map, rim: cos.color });
+  round_present = new Set(sim.objects.map((o) => o.type));
   R.setSim(sim);
   R.zoom = 1;
   round = { cos, combo: 0, lastEat: -9, bestCombo: 0, pops: [], trees: 0, carTimes: [], unlocks: [], startStats: { ...S.stats }, patched: 0, wasLeader: false, leaderT: 0, crewOnMe: false, saved: false, eatenBy: null };
@@ -238,7 +244,7 @@ function endRound() {
   S.stats.rounds++;
   if (timed && rank === 1) { S.stats.wins++; unlock('win'); if (sim.diffKey === 'hard') unlock('winHard'); }
   if (timed && rank <= 3 && round.patched === 0) unlock('getaway');
-  const key = sim.mode + ':' + sim.diffKey;
+  const key = bestKey(sim.mode, sim.diffKey, sim.map);
   const prev = S.best[key];
   const surv = sim.t;
   let newBest = false;
@@ -295,6 +301,8 @@ function handleEvents() {
       if (t.key === 'bus') unlock('bus');
       if (t.key === 'house') unlock('house');
       if (t.key === 'tower') unlock('tower');
+      if (t.key === 'crane') unlock('crane');
+      if (t.key === 'lighthouse') unlock('lighthouse');
       if (t.key === 'tree' && ++round.trees >= 25) unlock('trees');
       if (S.stats.eaten >= 1000) unlock('thousand');
       if (e.obj.fit > 4) { audio.crunch(); R.shake = Math.min(1.2, R.shake + e.obj.fit * 0.06); }
@@ -356,7 +364,7 @@ function updateHud(dt) {
     if (myRank < 0) rows.push(`<div class="sep"></div><div class="r me"><span>–</span><span class="n">${esc(p.name)}</span><span class="s">respawning</span></div>`);
     $('board').innerHTML = rows.join('');
     $('sizeTxt').textContent = p.alive ? fmtSize(p.r) : '—';
-    const next = TIERS.find((t) => t.r > p.r);
+    const next = TIERS.find((t) => t.r > p.r && round_present.has(t.id));
     $('nextTxt').textContent = p.alive && next ? `next: ${next.label} at ${fmtSize(next.r)}` : '';
     $('rankTxt').textContent = myRank >= 0 ? `#${myRank + 1} of ${b.length}` : '';
   }
@@ -411,7 +419,7 @@ function drawPops(dt) {
     const k = q.t / 1.1;
     ctx2.globalAlpha = 1 - k * k;
     ctx2.font = `900 ${Math.round(20 * q.scale * (1 + 0.25 * Math.max(0, 1 - q.t * 6)))}px system-ui, sans-serif`;
-    const y = lp.y - 40 - k * 50 - i * 4;
+    const y = lp.y - 40 - k * 50 - (round.pops.length - 1 - i) * 24;
     ctx2.lineWidth = 4; ctx2.strokeStyle = 'rgba(10,4,6,0.8)';
     ctx2.strokeText(q.text, lp.x + q.dx, y); ctx2.fillStyle = q.color; ctx2.fillText(q.text, lp.x + q.dx, y);
   });
@@ -509,7 +517,7 @@ function frame(now) {
 
 // attract mode behind the menu: a bot-only city
 function attract() {
-  sim = new Sim({ mode: 'endless', diff: 'normal', autopilot: 0.7 });
+  sim = new Sim({ mode: 'endless', diff: 'normal', map: S.map, autopilot: 0.7 });
   R.setSim(sim);
   R.zoom = 1.6;
   round = null;

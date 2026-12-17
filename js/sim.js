@@ -37,6 +37,15 @@ export const TYPES = [
   { key: 'apt', w: 10, d: 10, h: 15, label: 'apartment block' },
   { key: 'office', w: 11.5, d: 11.5, h: 28, label: 'office tower' },
   { key: 'tower', w: 15, d: 15, h: 44, label: 'skyscraper' },
+  // harbour district
+  { key: 'crate', w: 1.1, d: 1.1, h: 1.1, label: 'crate' },
+  { key: 'barrel', w: 0.7, d: 0.7, h: 1.0, label: 'barrel' },
+  { key: 'forklift', w: 1.3, d: 2.4, h: 2.2, label: 'forklift' },
+  { key: 'container', w: 2.5, d: 6, h: 2.6, label: 'shipping container' },
+  { key: 'boat', w: 2.4, d: 7, h: 2.8, label: 'boat' },
+  { key: 'lighthouse', w: 4.5, d: 4.5, h: 18, label: 'lighthouse' },
+  { key: 'crane', w: 8, d: 6, h: 24, label: 'dock crane' },
+  { key: 'warehouse', w: 11, d: 10, h: 7, label: 'warehouse' },
 ];
 export const T = {};
 TYPES.forEach((t, i) => {
@@ -73,6 +82,7 @@ export const pitDepth = (r) => 3 + r * 2.2;
 export class Sim {
   constructor(opts = {}) {
     this.mode = opts.mode || 'timed';
+    this.map = opts.map === 'harbour' ? 'harbour' : 'city';
     this.diffKey = opts.diff || 'normal';
     this.diff = DIFFS[this.diffKey];
     this.seed = opts.seed ?? ((Math.random() * 1e9) | 0);
@@ -154,6 +164,15 @@ export class Sim {
       const d = Math.max(Math.abs(i - 3.5), Math.abs(j - 3.5));
       let kind = d < 1 ? 'downtown' : d < 2 ? 'commercial' : 'residential';
       if (d >= 1) { const r = R(); if (r < 0.13) kind = 'park'; else if (r < 0.22) kind = 'parking'; }
+      if (this.map === 'harbour') {
+        // old town in the north, warehouses and boatyards, then the docks along the south quay
+        const r = R();
+        if (j >= 6) kind = 'docks';
+        else if (j === 5) kind = r < 0.55 ? 'warehouse' : 'boatyard';
+        else if (j >= 3 && i >= 3 && i <= 4) kind = 'market';
+        else kind = r < 0.14 ? 'park' : r < 0.6 ? 'residential' : 'commercial';
+        if (kind === 'commercial' && R() < 0.6) kind = 'residential';
+      }
       const x0 = blockOrigin(i), z0 = blockOrigin(j);
       this.blocks.push({ i, j, x0, z0, kind });
     }
@@ -187,6 +206,21 @@ export class Sim {
         for (let row = 0; row < 3; row++) for (let k = 0; k < 7; k++) {
           if (R() < 0.72) P(R() < 0.85 ? T.car : T.van, ix + 1.8 + k * 3.55, iz + 3.2 + row * 9.2, R() < 0.5 ? 0 : Math.PI);
         }
+      } else if (b.kind === 'docks') {
+        for (let row = 0; row < 2; row++) for (let k = 0; k < 7; k++) {
+          if (R() < 0.8) P(T.container, ix + 1.7 + k * 3.6, iz + 3.5 + row * 7, 0);
+        }
+        if (b.j === 7 && b.i === 0) P(T.lighthouse, ix + L / 2, iz + 20, 0);
+        else if (R() < 0.75) P(T.crane, ix + L / 2 + (R() - 0.5) * 8, iz + 20.5, 0);
+      } else if (b.kind === 'warehouse') {
+        P(T.warehouse, ix + 6, iz + L / 2, 0); P(T.warehouse, ix + L - 6, iz + L / 2, 0);
+      } else if (b.kind === 'boatyard') {
+        for (let row = 0; row < 3; row++) for (let k = 0; k < 5; k++) {
+          if (R() < 0.75) P(T.boat, ix + 2.5 + k * 5, iz + 4 + row * 8.5, R() < 0.5 ? 0 : Math.PI);
+        }
+      } else if (b.kind === 'market') {
+        for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) if (a !== 1 || c !== 1) P(T.kiosk, ix + 4 + a * 8.5, iz + 4 + c * 8.5, 0);
+        P(T.fountain, ix + L / 2, iz + L / 2, 0);
       }
     }
     // roads: parked cars, buses, cones
@@ -272,6 +306,10 @@ export class Sim {
         rnd(8, T.person); rnd(3, T.bench); rnd(2, T.bin); rnd(2, T.kiosk, 2);
       } else if (b.kind === 'park') { rnd(16, T.tree, 1.3); rnd(7, T.bench); rnd(10, T.person); rnd(8, T.bush); rnd(3, T.bin); rnd(1, T.kiosk, 2); }
       else if (b.kind === 'parking') { rnd(4, T.person); rnd(4, T.cone); }
+      else if (b.kind === 'docks') { rnd(10, T.crate); rnd(8, T.barrel); rnd(2, T.forklift, 2); rnd(4, T.person); rnd(3, T.cone); }
+      else if (b.kind === 'warehouse') { rnd(12, T.crate); rnd(6, T.barrel); rnd(3, T.forklift, 2); rnd(3, T.person); rnd(2, T.van, 3); }
+      else if (b.kind === 'boatyard') { rnd(6, T.barrel); rnd(4, T.crate); rnd(4, T.person); rnd(1, T.forklift, 2); }
+      else if (b.kind === 'market') { rnd(16, T.person); rnd(6, T.crate); rnd(4, T.barrel); rnd(4, T.bench); rnd(3, T.bin); rnd(2, T.tree, 1.3); }
     }
   }
 

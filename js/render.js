@@ -140,6 +140,38 @@ function buildTypes() {
     base: merge([box(11.4, 0.5, 11.4, 0, 44, 0, '#4b5563'), cyl(0.15, 0.25, 6, 0, 44.5, 0, '#9ca3af', 6)]),
     tex: true, palette: ['#9fb6cc', '#b6c4d2', '#c9cfd6', '#8faac2'],
   };
+  // ---- harbour ----
+  D.crate = { base: merge([box(1.1, 1.1, 1.1, 0, 0, 0, '#a87a46'), box(1.14, 0.12, 1.14, 0, 0.5, 0, '#7a5530'), box(1.14, 0.1, 1.14, 0, 1.0, 0, '#7a5530')]) };
+  D.barrel = { tint: merge([cyl(0.35, 0.35, 1.0, 0, 0, 0, '#ffffff', 8)]), base: merge([cyl(0.37, 0.37, 0.07, 0, 0.2, 0, '#333', 8), cyl(0.37, 0.37, 0.07, 0, 0.75, 0, '#333', 8)]),
+    palette: ['#2f6fb5', '#c0392b', '#3a8f4a', '#d4a017', '#7f8c8d'] };
+  D.forklift = {
+    tint: merge([box(1.2, 1.0, 1.7, 0, 0.35, -0.2, '#ffffff'), box(1.1, 0.5, 0.6, 0, 1.35, -0.75, '#ffffff')]),
+    base: merge([box(0.1, 1.3, 0.1, -0.5, 1.3, -0.5, '#222'), box(0.1, 1.3, 0.1, 0.5, 1.3, -0.5, '#222'), box(1.1, 0.08, 1.0, 0, 2.55, -0.2, '#333'),
+      box(0.15, 2.1, 0.15, -0.35, 0.1, 0.75, '#333'), box(0.15, 2.1, 0.15, 0.35, 0.1, 0.75, '#333'), box(0.12, 0.06, 0.9, -0.3, 0.12, 1.2, '#555'), box(0.12, 0.06, 0.9, 0.3, 0.12, 1.2, '#555'),
+      wheel(0.6, 0.35), wheel(-0.6, 0.35), wheel(0.6, -0.8), wheel(-0.6, -0.8)]),
+    palette: ['#f2b705', '#e67e22', '#d35400'] };
+  D.container = {
+    tint: merge([box(2.5, 2.6, 6, 0, 0, 0, '#ffffff'), box(2.56, 0.12, 6.06, 0, 0.4, 0, '#cccccc'), box(2.56, 0.12, 6.06, 0, 1.3, 0, '#cccccc'), box(2.56, 0.12, 6.06, 0, 2.2, 0, '#cccccc')]),
+    base: merge([box(2.2, 2.3, 0.05, 0, 0.15, 3.01, '#3a3a3a')]),
+    palette: ['#c0392b', '#2e86c1', '#27ae60', '#e67e22', '#8e44ad', '#7f8c8d', '#d4ac0d', '#16a085'] };
+  D.boat = {
+    tint: (() => { const hull = box(2.2, 1.3, 5.6, 0, 0.9, -0.4, '#ffffff'); const bow = new THREE.ConeGeometry(1.1, 1.6, 4, 1); bow.rotateX(Math.PI / 2); bow.rotateZ(Math.PI / 4); bow.scale(1, 0.8, 1); bow.translate(0, 1.55, 3.1); return merge([hull, colored(bow, '#ffffff')]); })(),
+    base: merge([box(1.4, 0.9, 1.8, 0, 2.2, -0.8, '#f4f4f4'), box(1.2, 0.35, 0.05, 0, 2.55, 0.11, '#2c3e50'), box(1.6, 0.3, 6.4, 0, 0.3, -0.2, '#3a3f46'), wheel(0.9, -1), wheel(-0.9, -1), wheel(0.9, -2.2), wheel(-0.9, -2.2)]),
+    palette: ['#f4f4f4', '#1f4e79', '#c0392b', '#2e86c1', '#16a085'] };
+  D.lighthouse = { base: merge([
+    cyl(2.2, 2.4, 1.2, 0, 0, 0, '#8d8a80', 12),
+    ...[0, 1, 2, 3, 4].map((k) => cyl(1.75 - (k + 1) * 0.12, 1.75 - k * 0.12, 2.6, 0, 1.2 + k * 2.6, 0, k % 2 ? '#c0392b' : '#f4f4f4', 12)),
+    cyl(1.3, 1.3, 0.3, 0, 14.2, 0, '#333', 12), cyl(0.9, 0.9, 1.6, 0, 14.5, 0, '#ffe08a', 10), (() => { const g = new THREE.ConeGeometry(1.2, 1.4, 12); g.translate(0, 16.8, 0); return colored(g, '#c0392b'); })()]) };
+  D.crane = {
+    tint: merge([box(0.7, 17, 0.7, -3.4, 0, -2.4, '#ffffff'), box(0.7, 17, 0.7, 3.4, 0, -2.4, '#ffffff'), box(0.7, 17, 0.7, -3.4, 0, 2.4, '#ffffff'), box(0.7, 17, 0.7, 3.4, 0, 2.4, '#ffffff'),
+      box(7.6, 0.6, 0.6, 0, 6, -2.4, '#ffffff'), box(7.6, 0.6, 0.6, 0, 6, 2.4, '#ffffff'), box(8.2, 1.6, 1.4, 0, 17, -0.8, '#ffffff'), box(1.6, 1.4, 16, 0, 18.6, 3, '#ffffff')]),
+    base: merge([box(2.2, 1.8, 2.2, 0, 15.2, -0.8, '#f4f4f4'), box(1.6, 0.7, 0.05, 0, 15.9, 0.32, '#2c3e50'), box(0.08, 8, 0.08, 0, 10.6, 6, '#222'), box(1.4, 0.3, 1.4, 0, 10.4, 6, '#444'),
+      box(1.4, 0.4, 7, -3.4, 0, 0, '#333'), box(1.4, 0.4, 7, 3.4, 0, 0, '#333')]),
+    palette: ['#e0a526', '#2e86c1', '#c0392b'] };
+  D.warehouse = {
+    tint: walls(11, 6, 10, '#ffffff', 5.5, 6),
+    base: merge([box(11.4, 0.5, 10.4, 0, 6, 0, '#7d858c'), box(4.5, 4.5, 0.1, 0, 0, 5.02, '#3d4349'), box(1.2, 0.2, 9, -3, 6.5, 0, '#a9c4d6'), box(1.2, 0.2, 9, 3, 6.5, 0, '#a9c4d6')]),
+    tex: true, palette: ['#b9a58f', '#9fa8b0', '#a8564a', '#c2b59b'] };
   return D;
 }
 
@@ -271,6 +303,17 @@ export class Renderer {
     }
   }
 
+  // dust kicked up along a hole's rim (never over the open pit)
+  rimDust(h, ang, spread, size, n) {
+    for (let i = 0; i < n; i++) {
+      if (this.puffs.length >= this.puffMax) this.puffs.shift();
+      const a = ang + (Math.random() - 0.5) * 2 * spread, rr = h.r + 0.4 + Math.random() * (0.6 + size * 0.15);
+      const sp = 1.2 + Math.random() * 2 + size * 0.2;
+      this.puffs.push({ x: h.x + Math.cos(a) * rr, z: h.z + Math.sin(a) * rr, y: 0.2 + Math.random() * 0.6, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp,
+        vy: 1 + Math.random() * 2, life: 0, max: 0.8 + Math.random() * 0.7, s: 0.3 + Math.random() * 0.35 + size * 0.07 });
+    }
+  }
+
   updatePuffs(dt) {
     const M = this.tmpM;
     let k = 0;
@@ -278,7 +321,10 @@ export class Renderer {
     for (const p of this.puffs) {
       p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt;
       p.vx *= 1 - dt * 2.5; p.vz *= 1 - dt * 2.5; p.vy *= 1 - dt * 1.5;
-      const t = p.life / p.max, sc = p.s * (0.6 + 1.2 * t) * (1 - t * t);
+      const t = p.life / p.max;
+      let sc = p.s * (0.6 + 1.2 * t) * (1 - t * t);
+      // hide any puff that drifts over an open hole
+      for (const h of this.sim.holes) { if (h.r > 0.5 && (h.x - p.x) ** 2 + (h.z - p.z) ** 2 < (h.r + sc * 0.5) ** 2) { sc = 0; break; } }
       M.makeScale(sc, sc * 0.8, sc); M.setPosition(p.x, p.y, p.z);
       this.puffMesh.setMatrixAt(k++, M);
     }
@@ -377,7 +423,14 @@ export class Renderer {
     Q(-O, -O, O, O, '#6f8f52');
     Q(-HALF - 3, -HALF - 3, HALF + 3, HALF + 3, '#8d8a80');
     Q(-HALF, -HALF, HALF, HALF, '#50545b');
-    const kindCol = { residential: '#86b45e', commercial: '#b5aea2', downtown: '#c8c1b4', park: '#74ab52', parking: '#5a5e65' };
+    if (sim.map === 'harbour') {
+      // the sea along the south edge, with a stone quay
+      Q(-O, HALF + 3, O, O, '#2c6f8e');
+      Q(-HALF - 3, HALF, HALF + 3, HALF + 3, '#77736b');
+      for (let k = 0; k < 40; k++) { const x = -O + Math.random() * 2 * O, z = HALF + 12 + Math.random() * 200; Q(x, z, x + 6 + Math.random() * 10, z + 0.4, '#4a8fb0'); }
+    }
+    const kindCol = { residential: '#86b45e', commercial: '#b5aea2', downtown: '#c8c1b4', park: '#74ab52', parking: '#5a5e65',
+      docks: '#a19e96', warehouse: '#97938b', boatyard: '#9aa0a3', market: '#cdb99a' };
     for (const b of sim.blocks) {
       Q(b.x0, b.z0, b.x0 + BLOCK, b.z0 + BLOCK, '#bdb7ac');
       Q(b.x0 + 0.25, b.z0 + 0.25, b.x0 + BLOCK - 0.25, b.z0 + BLOCK - 0.25, '#c9c3b8');
@@ -395,6 +448,11 @@ export class Renderer {
           const x = ix + k * 3.55, z = iz + 1 + row * 9.2;
           Q(x - 0.06, z, x + 0.06, z + 4.6, '#e8e8e8');
         }
+      } else if (b.kind === 'docks') {
+        for (let k = 0; k < 3; k++) Q(ix, iz + 1.4 + k * 7, ix + L, iz + 1.6 + k * 7, '#e3c04a');
+        Q(ix + 0.5, iz + 17.2, ix + L - 0.5, iz + 17.45, '#e3c04a'); Q(ix + 0.5, iz + 23.6, ix + L - 0.5, iz + 23.85, '#e3c04a');
+      } else if (b.kind === 'market') {
+        for (let k = 1; k < 8; k++) { Q(ix + k * L / 8 - 0.04, iz, ix + k * L / 8 + 0.04, iz + L, '#b9a586'); Q(ix, iz + k * L / 8 - 0.04, ix + L, iz + k * L / 8 + 0.04, '#b9a586'); }
       } else if (b.kind === 'downtown') {
         for (let k = 1; k < 5; k++) { Q(ix + k * L / 5 - 0.05, iz, ix + k * L / 5 + 0.05, iz + L, '#b9b2a5'); Q(ix, iz + k * L / 5 - 0.05, ix + L, iz + k * L / 5 + 0.05, '#b9b2a5'); }
       }
@@ -481,9 +539,9 @@ export class Renderer {
     let touched = false;
     for (const e of events) {
       if (e.k === 'gone' || e.k === 'regrow' || e.k === 'fall') { this.updateObj(e.obj); touched = true; }
-      if (e.k === 'fall' && e.obj.fit > 2.6) this.dust(e.obj.x, e.obj.z, e.obj.fit, Math.min(14, 3 + e.obj.fit));
-      if (e.k === 'patch') this.dust(e.hole.x, e.hole.z, e.hole.r, 16);
-      if (e.k === 'holeEat') this.dust(e.victim.x, e.victim.z, e.victim.r, 10);
+      if (e.k === 'fall' && e.obj.fit > 2.6) this.rimDust(e.hole, Math.atan2(e.obj.z - e.hole.z, e.obj.x - e.hole.x), 0.9, e.obj.fit, Math.min(14, 3 + e.obj.fit));
+      if (e.k === 'patch') this.rimDust(e.hole, 0, Math.PI, 1.5, 16);
+      if (e.k === 'holeEat') this.rimDust(e.hole, Math.atan2(e.victim.z - e.hole.z, e.victim.x - e.hole.x), 1.2, e.victim.r * 0.5, 10);
     }
     return touched;
   }
