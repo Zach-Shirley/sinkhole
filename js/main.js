@@ -1,4 +1,4 @@
-import { Sim, TYPES, T, ROUND_TIME, DIFFS, HALF } from './sim.js';
+import { Sim, TYPES, T, ROUND_TIME, DIFFS, HALF, FIT_RATIO } from './sim.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
 import { ACH, COS, load, save, cosUnlocked } from './meta.js';
@@ -121,6 +121,9 @@ function toggleMute() {
 $('btnMute').textContent = S.muted ? '🔇' : '🔊';
 $('btnMuteMenu').textContent = 'Sound: ' + (S.muted ? 'off' : 'on');
 
+// size thresholds for the 'next thing you can swallow' hint
+const TIERS = ['bench', 'tree', 'car', 'van', 'fountain', 'bus', 'house', 'shop', 'apt', 'office', 'tower']
+  .map((k) => { const t = TYPES[T[k]]; return { label: t.label, r: t.fit / FIT_RATIO + 0.02 }; }).sort((a, b) => a.r - b.r);
 const fmtSize = (r) => (r * 2).toFixed(r * 2 < 10 ? 1 : 0) + ' m';
 const fmtTime = (t) => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
@@ -353,6 +356,8 @@ function updateHud(dt) {
     if (myRank < 0) rows.push(`<div class="sep"></div><div class="r me"><span>–</span><span class="n">${esc(p.name)}</span><span class="s">respawning</span></div>`);
     $('board').innerHTML = rows.join('');
     $('sizeTxt').textContent = p.alive ? fmtSize(p.r) : '—';
+    const next = TIERS.find((t) => t.r > p.r);
+    $('nextTxt').textContent = p.alive && next ? `next: ${next.label} at ${fmtSize(next.r)}` : '';
     $('rankTxt').textContent = myRank >= 0 ? `#${myRank + 1} of ${b.length}` : '';
   }
   const chasing = sim.crews.some((c) => c.target === p && c.state === 'chase');
