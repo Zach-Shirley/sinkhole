@@ -26,6 +26,8 @@ export const ACH = [
   { id: 'lighthouse', name: 'Lights Out', desc: 'Swallow the Harbour lighthouse.' },
   { id: 'ship', name: 'Abandon Ship', desc: 'Swallow a cargo ship in the Harbour dry docks.' },
   { id: 'combo50', name: 'Chain Reaction', desc: 'Chain 50 swallows, each within 1.2 s of the last.' },
+  { id: 'castle', name: 'Storm the Castle', desc: 'Swallow the fairy-tale castle at the heart of the Funfair.' },
+  { id: 'ferris', name: 'Big Wheel Keeps on Sinking', desc: 'Swallow a Ferris wheel.' },
   { id: 'daily', name: 'Daily Digger', desc: 'Finish a Daily round.' },
   { id: 'streak3', name: 'Three-Day Dig', desc: 'Play the Daily three days in a row.' },
 ];
@@ -46,6 +48,7 @@ export const COS = [
   { id: 'beacon', name: 'Beacon', color: '#ffe08a', glow: true, pulse: true, ach: 'lighthouse' },
   { id: 'deepsea', name: 'Deep Sea', color: '#1e6bff', glow: true, pulse: true, ach: 'ship' },
   { id: 'candy', name: 'Candy', color: '#ff5fd2', glow: true, ach: 'combo50' },
+  { id: 'mint', name: 'Mint Ticket', color: '#3dffa2', glow: true, pulse: true, ach: 'castle' },
   { id: 'sunrise', name: 'Sunrise', color: '#ff9a3c', glow: true, pulse: true, ach: 'streak3' },
   { id: 'ghost', name: 'Ghost', color: '#ffffff', glow: true, pulse: true, ach: 'thousand' },
   { id: 'rainbow', name: 'Rainbow', color: '#ffffff', glow: true, rainbow: true, ach: 'winHard' },
@@ -96,5 +99,5 @@ export function dailySpec(key = dayKey()) {
   for (const ch of 'sinkhole-daily:' + key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
   h >>>= 0;
   const num = Math.floor(Date.UTC(...key.split('-').map((v, i) => i === 1 ? v - 1 : +v)) / 864e5) - 20803; // 2026-12-17 = Daily #1
-  return { key, seed: h % 1e9, map: (h >>> 3) & 1 ? 'harbour' : 'city', cond: DAILY_CONDS[(h >>> 7) % DAILY_CONDS.length], num };
+  return { key, seed: h % 1e9, map: num <= 1 ? ((h >>> 3) & 1 ? 'harbour' : 'city') : ['city', 'harbour', 'fair'][(h >>> 3) % 3], cond: DAILY_CONDS[(h >>> 7) % DAILY_CONDS.length], num };
 }

@@ -193,6 +193,73 @@ function buildTypes() {
       box(2.4, 2.4, 5.5, -1.4, 4.2, 3.3, '#c0392b'), box(2.4, 2.4, 5.5, 1.4, 4.2, 3.3, '#7f8c8d'), box(2.4, 2.4, 5.5, 1.4, 6.6, 3.3, '#d4ac0d'),
       box(8.5, 0.5, 2, 0, 0, -6, '#5b5f66'), box(8.5, 0.5, 2, 0, 0, 2, '#5b5f66')]),
     palette: ['#1f2f45', '#264d3a', '#3b3f46', '#203a5c'] };
+
+  // ---- funfair ----
+  // a beam between two points (box section)
+  const strut = (x0, y0, z0, x1, y1, z1, t, hex) => {
+    const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, len = Math.hypot(dx, dy, dz);
+    const g = new THREE.BoxGeometry(t, len, t);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / len, dy / len, dz / len));
+    g.applyQuaternion(q); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    return colored(g, hex);
+  };
+  const cone = (r, h, x, y, z, hex, seg = 12) => { const g = new THREE.ConeGeometry(r, h, seg); g.translate(x, y + h / 2, z); return colored(g, hex); };
+  D.cart = {
+    tint: merge([box(1.3, 1.0, 2.0, 0, 0.35, 0, '#ffffff'), box(1.5, 0.15, 2.2, 0, 2.15, 0, '#ffffff')]),
+    base: merge([...[[-0.6, -0.95], [0.6, -0.95], [-0.6, 0.95], [0.6, 0.95]].map(([x, z]) => box(0.06, 0.8, 0.06, x, 1.35, z, '#ddd')), box(0.25, 0.42, 0.42, 0.66, 0, 0.6, '#1d1d1d'), box(0.25, 0.42, 0.42, -0.66, 0, 0.6, '#1d1d1d'), box(1.2, 0.08, 0.6, 0, 1.36, 0, '#f4f4f4')]),
+    palette: ['#ff6fa8', '#ffd23f', '#4cc9f0', '#7bd389', '#ff9f1c'] };
+  D.teacup = {
+    tint: merge([cyl(1.05, 0.7, 0.95, 0, 0.3, 0, '#ffffff', 10)]),
+    base: merge([cyl(1.1, 1.1, 0.2, 0, 0, 0, '#f4f4f4', 12), cyl(0.9, 0.9, 0.04, 0, 1.25, 0, '#5a3b26', 10), box(0.2, 0.55, 0.15, 1.1, 0.55, 0, '#f4f4f4')]),
+    palette: ['#ff8fab', '#a0c4ff', '#caffbf', '#ffd6a5', '#bdb2ff', '#fdffb6'] };
+  D.stall = {
+    tint: merge([box(3.4, 0.3, 2.8, 0, 2.7, 0, '#ffffff')]),
+    base: merge([box(3.2, 2.3, 2.4, 0, 0, -0.1, '#f4efe6'), ...[-1.2, 0, 1.2].map((x) => box(0.45, 0.32, 2.84, x, 2.7, 0, '#f8f8f8'))]),
+    palette: ['#e5484d', '#3b82f6', '#16a34a', '#a855f7', '#f59e0b'] };
+  D.droptower = {
+    tint: merge([box(4.6, 1.3, 4.6, 0, 9, 0, '#ffffff'), box(3, 1.2, 3, 0, 32.5, 0, '#ffffff')]),
+    base: merge([box(7, 0.8, 7, 0, 0, 0, '#8d8a80'), box(2, 32, 2, 0, 0.8, 0, '#d9d4c8'), box(0.25, 32, 0.25, 1.1, 0.8, 1.1, '#555'), box(0.25, 32, 0.25, -1.1, 0.8, -1.1, '#555'),
+      ...[[-2.4, 0], [2.4, 0], [0, -2.4], [0, 2.4]].map(([x, z]) => box(0.9, 0.9, 0.9, x, 8.4, z, '#f4f4f4')), cone(1.2, 2, 0, 33.7, 0, '#e5484d', 8)]),
+    palette: ['#e5484d', '#7c3aed', '#0ea5e9', '#f59e0b'] };
+  D.carousel = {
+    tint: merge([cone(5.2, 2.2, 0, 5.3, 0, '#ffffff', 16), cyl(4.9, 4.9, 0.7, 0, 4.6, 0, '#ffffff', 16)]),
+    base: merge([cyl(4.7, 4.7, 0.6, 0, 0, 0, '#e9e4d8', 16), cyl(0.7, 0.7, 4.6, 0, 0.6, 0, '#f4d06f', 10), ball(0.5, 0, 7.6, 0, '#ffd23f'),
+      ...Array.from({ length: 8 }, (_, k) => { const a = k / 8 * Math.PI * 2, x = Math.cos(a) * 3.5, z = Math.sin(a) * 3.5;
+        return merge([cyl(0.06, 0.06, 4, x, 0.6, z, '#f4d06f', 4), box(0.45, 0.8, 1.4, x, 1.6 + (k % 2) * 0.5, z, k % 2 ? '#f4f4f4' : '#6b4a2f')]); })]),
+    palette: ['#e5484d', '#3b82f6', '#ec4899', '#16a34a'] };
+  D.coaster = (() => {
+    // out-and-back: two rails along z with hills, on white pillars, with a train on the first hill
+    const prof = (z) => 3 + 8.5 * Math.max(0, Math.sin((z + 11) / 22 * Math.PI)) * (0.55 + 0.45 * Math.cos((z + 11) / 22 * Math.PI * 2 + 0.6));
+    const base = [], tint = [];
+    for (const x of [-2.3, 2.3]) {
+      for (let z = -11; z < 11; z += 2) { base.push(strut(x - 0.45, prof(z), z, x - 0.45, prof(z + 2), z + 2, 0.18, '#555')); base.push(strut(x + 0.45, prof(z), z, x + 0.45, prof(z + 2), z + 2, 0.18, '#555'));
+        tint.push(strut(x, prof(z) - 0.25, z, x, prof(z + 2) - 0.25, z + 2, 0.5, '#ffffff')); }
+      for (let z = -10; z <= 10; z += 4) base.push(box(0.35, prof(z) - 0.3, 0.35, x, 0, z, '#f4f4f4'));
+    }
+    base.push(box(7.6, 0.3, 1.2, 0, prof(-10) - 0.4, -10, '#f4f4f4'));
+    for (let k = 0; k < 3; k++) { const z = -7 + k * 1.5; base.push(box(1.3, 0.8, 1.3, -2.3, prof(z), z, '#e5484d')); }
+    return { tint: merge(tint), base: merge(base), palette: ['#7c3aed', '#0ea5e9', '#16a34a', '#f59e0b', '#e5484d'] };
+  })();
+  D.ferris = (() => {
+    const R0 = 11.2, hy = 13.3, base = [], tint = [];
+    for (const x of [-0.9, 0.9]) {
+      const tor = new THREE.TorusGeometry(R0, 0.22, 5, 32); tor.rotateY(Math.PI / 2); tor.translate(x, hy, 0); tint.push(colored(tor, '#ffffff'));
+      for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; base.push(strut(x, hy, 0, x, hy + Math.sin(a) * R0, Math.cos(a) * R0, 0.12, '#e9e4d8')); }
+    }
+    for (const [x, z] of [[-2.6, -6], [-2.6, 6], [2.6, -6], [2.6, 6]]) base.push(strut(x, 0, z, Math.sign(x) * 1.1, hy, 0, 0.45, '#d9d4c8'));
+    base.push(box(3, 0.6, 1.2, 0, hy - 0.3, 0, '#8d8a80'), box(6, 0.5, 14, 0, 0, 0, '#8d8a80'));
+    const gp = ['#e5484d', '#3b82f6', '#facc15', '#16a34a', '#ec4899', '#f59e0b'];
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + 0.26; base.push(box(1.5, 1.4, 1.3, 0, hy + Math.sin(a) * R0 - 1.5, Math.cos(a) * R0, gp[k % gp.length])); }
+    return { tint: merge(tint), base: merge(base), palette: ['#f4f4f4', '#ffd23f', '#4cc9f0'] };
+  })();
+  D.castle = {
+    tint: merge([walls(16, 10, 12, '#ffffff', 4, 5), (() => { const g = walls(8, 9, 6, '#ffffff', 4, 4.5); g.translate(0, 10, -1); return g; })()]),
+    base: merge([
+      ...[[-8, -6], [8, -6], [-8, 6], [8, 6]].flatMap(([x, z]) => [cyl(2, 2, 14, x, 0, z, '#efe7f5', 12), cone(2.5, 4, x, 14, z, '#3b5bdb', 12)]),
+      cyl(1.8, 1.8, 6, 0, 19, -1, '#efe7f5', 12), cone(2.3, 5, 0, 25, -1, '#3b5bdb', 12),
+      ...[-2.5, 2.5].flatMap((x) => [cyl(1.1, 1.1, 5, x, 19, -1, '#efe7f5', 10), cone(1.4, 3, x, 24, -1, '#ec4899', 10)]),
+      box(4, 5, 0.3, 0, 0, 6.02, '#5a3b26'), box(16.4, 0.6, 12.4, 0, 10, 0, '#d6cde0'), box(0.08, 3, 0.08, 0, 30, -1, '#333'), box(1.4, 0.8, 0.05, 0.7, 32, -1, '#e5484d')]),
+    tex: true, palette: ['#f3e8ff', '#fde2e4', '#e0f2fe'] };
   return D;
 }
 
@@ -444,6 +511,7 @@ export class Renderer {
     Q(-O, -O, O, O, '#6f8f52');
     Q(-HALF - 3, -HALF - 3, HALF + 3, HALF + 3, '#8d8a80');
     Q(-HALF, -HALF, HALF, HALF, '#50545b');
+    if (sim.map === 'fair') Q(-HALF - 3, -HALF - 3, HALF + 3, HALF + 3, '#d8c7a4');
     if (sim.map === 'harbour') {
       // the sea along the south edge, with a stone quay
       Q(-O, HALF + 3, O, O, '#2c6f8e');
@@ -451,7 +519,8 @@ export class Renderer {
       for (let k = 0; k < 40; k++) { const x = -O + Math.random() * 2 * O, z = HALF + 12 + Math.random() * 200; Q(x, z, x + 6 + Math.random() * 10, z + 0.4, '#4a8fb0'); }
     }
     const kindCol = { residential: '#86b45e', commercial: '#b5aea2', downtown: '#c8c1b4', park: '#74ab52', parking: '#5a5e65',
-      docks: '#a19e96', drydock: '#6d777d', terminal: '#c9c3b8', warehouse: '#97938b', boatyard: '#9aa0a3', market: '#cdb99a' };
+      docks: '#a19e96', drydock: '#6d777d', terminal: '#c9c3b8', warehouse: '#97938b', boatyard: '#9aa0a3', market: '#cdb99a',
+      castle: '#cfd9c0', plaza: '#e3d2b0', ferris: '#cbbfa8', coaster: '#9fbf7a', carousel: '#e3c9b0', droptower: '#c9bfae', midway: '#e0c8a0', picnic: '#79b058', resort: '#b9c7a8' };
     for (const b of sim.blocks) {
       Q(b.x0, b.z0, b.x0 + BLOCK, b.z0 + BLOCK, '#bdb7ac');
       Q(b.x0 + 0.25, b.z0 + 0.25, b.x0 + BLOCK - 0.25, b.z0 + BLOCK - 0.25, '#c9c3b8');
@@ -472,6 +541,12 @@ export class Renderer {
       } else if (b.kind === 'docks') {
         for (let k = 0; k < 3; k++) Q(ix, iz + 1.4 + k * 7, ix + L, iz + 1.6 + k * 7, '#e3c04a');
         Q(ix + 0.5, iz + 17.2, ix + L - 0.5, iz + 17.45, '#e3c04a'); Q(ix + 0.5, iz + 23.6, ix + L - 0.5, iz + 23.85, '#e3c04a');
+      } else if (b.kind === 'midway' || b.kind === 'plaza') {
+        // striped carnival paving
+        for (let k = 0; k < 10; k++) if (k % 2) Q(ix + k * L / 10, iz, ix + (k + 1) * L / 10, iz + L, b.kind === 'plaza' ? '#dcc8a3' : '#d6bd94');
+      } else if (b.kind === 'castle') {
+        Q(ix + 1, iz + 1, ix + L - 1, iz + L - 1, '#7fb0d9'); Q(ix + 2.2, iz + 2.2, ix + L - 2.2, iz + L - 2.2, '#cfd9c0');
+        Q(ix + L / 2 - 2, iz + L / 2, ix + L / 2 + 2, iz + L, '#e3d2b0');
       } else if (b.kind === 'market') {
         for (let k = 1; k < 8; k++) { Q(ix + k * L / 8 - 0.04, iz, ix + k * L / 8 + 0.04, iz + L, '#b9a586'); Q(ix, iz + k * L / 8 - 0.04, ix + L, iz + k * L / 8 + 0.04, '#b9a586'); }
       } else if (b.kind === 'downtown') {

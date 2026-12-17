@@ -49,6 +49,15 @@ export const TYPES = [
   { key: 'silo', w: 12, d: 12, h: 22, label: 'grain silo', vm: 1.6 },
   { key: 'terminal', w: 20, d: 14, h: 10, label: 'ferry terminal', vm: 2.2 },
   { key: 'ship', w: 7, d: 23, h: 9, label: 'cargo ship', vm: 2.8 },
+  // funfair
+  { key: 'cart', w: 1.4, d: 2.2, h: 2.3, label: 'snack cart' },
+  { key: 'teacup', w: 2.2, d: 2.2, h: 1.5, label: 'teacup ride' },
+  { key: 'stall', w: 3.2, d: 2.6, h: 3, label: 'game stall' },
+  { key: 'droptower', w: 7, d: 7, h: 34, label: 'drop tower' },
+  { key: 'carousel', w: 9.5, d: 9.5, h: 7.5, label: 'carousel', vm: 1.4 },
+  { key: 'coaster', w: 8, d: 22, h: 12, label: 'roller coaster', vm: 2.2 },
+  { key: 'ferris', w: 6, d: 24, h: 26, label: 'Ferris wheel', vm: 2.4 },
+  { key: 'castle', w: 20, d: 16, h: 24, label: 'fairy-tale castle', vm: 1.8 },
 ];
 export const T = {};
 TYPES.forEach((t, i) => {
@@ -78,6 +87,7 @@ export const DIFFS = {
   hard: { bots: 36, skill: [0.5, 0.95], aggr: 0.58, crewEvery: 15, crewMax: 3, crewSpeed: 14 },
 };
 // per-map tuning: Harbour Normal ran a little harder than City Normal (Endless bot-player medians ~165 s vs ~200 s, 120 seeds each)
+export const MAPS = ['city', 'harbour', 'fair'];
 export const MAP_TUNE = { harbour: { normal: { aggr: 0.42 } } };
 export const ROUND_TIME = 150;
 
@@ -87,7 +97,7 @@ export const pitDepth = (r) => 3 + r * 2.2;
 export class Sim {
   constructor(opts = {}) {
     this.mode = opts.mode || 'timed';
-    this.map = opts.map === 'harbour' ? 'harbour' : 'city';
+    this.map = MAPS.includes(opts.map) ? opts.map : 'city';
     this.diffKey = opts.diff || 'normal';
     this.diff = { ...DIFFS[this.diffKey], ...(MAP_TUNE[this.map]?.[this.diffKey] || {}), ...(opts.diffOver || {}) };
     this.traffic = opts.traffic || 1;
@@ -180,6 +190,15 @@ export class Sim {
         else if (j >= 3 && i >= 3 && i <= 4) kind = 'market';
         else kind = r < 0.14 ? 'park' : r < 0.6 ? 'residential' : 'commercial';
         if (kind === 'commercial' && R() < 0.6) kind = 'residential';
+      } else if (this.map === 'fair') {
+        // castle at the heart, rides around it, midway stalls and a hotel or two on the outside, car parks on the rim
+        const r = R();
+        if (i === 3 && j === 3) kind = 'castle';
+        else if (d < 1) kind = 'plaza';
+        else if ((i === 2 && j === 2) || (i === 5 && j === 5) || (i === 5 && j === 2)) kind = 'ferris';
+        else if (d < 2) kind = r < 0.35 ? 'coaster' : r < 0.7 ? 'carousel' : 'droptower';
+        else if (d >= 3 && r < 0.3) kind = 'parking';
+        else kind = r < 0.6 ? 'midway' : r < 0.76 ? 'picnic' : r < 0.82 ? 'coaster' : 'resort';
       }
       const x0 = blockOrigin(i), z0 = blockOrigin(j);
       this.blocks.push({ i, j, x0, z0, kind });
@@ -230,6 +249,25 @@ export class Sim {
         for (let row = 0; row < 3; row++) for (let k = 0; k < 5; k++) {
           if (R() < 0.75) P(T.boat, ix + 2.5 + k * 5, iz + 4 + row * 8.5, R() < 0.5 ? 0 : Math.PI);
         }
+      } else if (b.kind === 'castle') {
+        P(T.castle, ix + L / 2, iz + L / 2, 0);
+      } else if (b.kind === 'ferris') {
+        P(T.ferris, ix + L / 2, iz + L / 2, R() < 0.5 ? 0 : Math.PI / 2);
+      } else if (b.kind === 'coaster') {
+        P(T.coaster, ix + 7, iz + L / 2, 0); if (R() < 0.6) P(T.coaster, ix + L - 7, iz + L / 2, Math.PI);
+      } else if (b.kind === 'carousel') {
+        P(T.carousel, ix + 7, iz + 7, 0);
+        for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) P(T.teacup, ix + 14 + a * 3.6, iz + 14 + c * 3.6, R() * 6.28);
+      } else if (b.kind === 'droptower') {
+        P(T.droptower, ix + L / 2, iz + L / 2, 0);
+        for (let k = 0; k < 4; k++) P(T.stall, ix + 3 + k * 6.3, iz + 3, 0);
+      } else if (b.kind === 'plaza') {
+        P(T.fountain, ix + L / 2, iz + L / 2, 0);
+        for (let k = 0; k < 4; k++) { P(T.stall, ix + 3 + k * 6.3, iz + 2.5, 0); P(T.stall, ix + 3 + k * 6.3, iz + L - 2.5, Math.PI); }
+      } else if (b.kind === 'midway') {
+        for (let row = 0; row < 3; row++) for (let k = 0; k < 6; k++) if (R() < 0.6) P(T.stall, ix + 2.4 + k * 4.05, iz + 3 + row * 9.2, row === 1 ? Math.PI : 0);
+      } else if (b.kind === 'resort') {
+        P(T.apt, ix + 7, iz + 7, 0); P(R() < 0.5 ? T.shop : T.apt, ix + L - 7, iz + L - 7, 0);
       } else if (b.kind === 'market') {
         for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) if (a !== 1 || c !== 1) P(T.kiosk, ix + 4 + a * 8.5, iz + 4 + c * 8.5, 0);
         P(T.fountain, ix + L / 2, iz + L / 2, 0);
@@ -327,6 +365,13 @@ export class Sim {
       else if (b.kind === 'warehouse') { rnd(12, T.crate); rnd(6, T.barrel); rnd(3, T.forklift, 2); rnd(3, T.person); rnd(2, T.van, 3); }
       else if (b.kind === 'drydock') { rnd(6, T.crate); rnd(6, T.barrel); rnd(5, T.person); rnd(2, T.forklift, 2); }
       else if (b.kind === 'terminal') { rnd(14, T.person); rnd(3, T.bench); rnd(2, T.bin); rnd(2, T.kiosk, 2); rnd(3, T.car, 2); }
+      else if (b.kind === 'castle') { rnd(12, T.person); rnd(4, T.cart, 1.5); rnd(4, T.bush); }
+      else if (b.kind === 'plaza') { rnd(10, T.person); rnd(3, T.cart, 1.5); rnd(3, T.bench); rnd(2, T.bin); }
+      else if (b.kind === 'ferris' || b.kind === 'coaster' || b.kind === 'droptower') { rnd(7, T.person); rnd(2, T.cart, 1.5); rnd(2, T.bin); rnd(3, T.bush); }
+      else if (b.kind === 'carousel') { rnd(9, T.person); rnd(2, T.cart, 1.5); rnd(2, T.bench); }
+      else if (b.kind === 'midway') { rnd(8, T.person); rnd(3, T.cart, 1.5); rnd(2, T.bin); }
+      else if (b.kind === 'picnic') { rnd(12, T.tree, 1.3); rnd(8, T.bench); rnd(10, T.person); rnd(6, T.bush); rnd(2, T.cart, 1.5); }
+      else if (b.kind === 'resort') { rnd(4, T.tree, 1.3); rnd(4, T.person); rnd(2, T.car, 2); rnd(3, T.bush); }
       else if (b.kind === 'boatyard') { rnd(6, T.barrel); rnd(4, T.crate); rnd(4, T.person); rnd(1, T.forklift, 2); }
       else if (b.kind === 'market') { rnd(16, T.person); rnd(6, T.crate); rnd(4, T.barrel); rnd(4, T.bench); rnd(3, T.bin); rnd(2, T.tree, 1.3); }
     }

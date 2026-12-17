@@ -8,11 +8,11 @@ Play: https://zach-shirley.github.io/sinkhole/
 - **Round (2:30):** biggest hole at the bell wins. If you get swallowed you respawn small.
 - **Endless:** one life. How big can you get?
 - **Daily:** one 2:30 round on today's seeded city or harbour. Everyone gets the same layout, the same rivals and the same condition of the day (rush hour, roadworks, big rivals, packed, or a clear day). Keeps today's best and a day streak.
-- **Maps:** City (downtown skyscrapers) and Harbour (old town, market square, warehouses, boatyards, container docks with cranes, dry-docked cargo ships, a ferry terminal and a lighthouse on the quay).
+- **Maps:** City (downtown skyscrapers), Funfair (game stalls, teacups, carousels, drop towers, roller coasters, Ferris wheels and a fairy-tale castle) and Harbour (old town, market square, warehouses, boatyards, container docks with cranes, dry-docked cargo ships, a ferry terminal and a lighthouse on the quay).
 - **Easy / Normal / Hard:** 18 / 26 / 36 rival holes (bots), with sharper bots and more road crews as it gets harder.
 - **Road crews (the twist):** the city dispatches orange repair trucks along the streets after whoever is in 1st place. A truck patches the first hole it rolls over and shrinks it by a fifth. Lead one over a rival and they get patched instead.
 - **Dash:** a burst of speed that costs a sliver of your size.
-- **Rim styles:** 17 hole rims, most unlocked by the 26 awards.
+- **Rim styles:** 18 hole rims, most unlocked by the 28 awards.
 
 Controls: drag anywhere (touch), point with the mouse or WASD/arrows (desktop). Space/Shift/right-click to dash, P/Esc to pause, M to mute.
 

@@ -127,11 +127,12 @@ $('btnMute').textContent = S.muted ? '🔇' : '🔊';
 $('btnMuteMenu').textContent = 'Sound: ' + (S.muted ? 'off' : 'on');
 
 // size thresholds for the 'next thing you can swallow' hint
-const TIERS = ['bench', 'tree', 'forklift', 'car', 'van', 'lighthouse', 'container', 'fountain', 'boat', 'crane', 'bus', 'house', 'shop', 'apt', 'warehouse', 'office', 'silo', 'tower', 'ship', 'terminal']
+const TIERS = ['bench', 'stall', 'tree', 'forklift', 'car', 'van', 'lighthouse', 'droptower', 'container', 'fountain', 'boat', 'carousel', 'crane', 'bus', 'house', 'shop', 'apt', 'warehouse', 'office', 'silo', 'tower', 'coaster', 'ship', 'terminal', 'ferris', 'castle']
   .filter((k) => T[k] !== undefined)
   .map((k) => { const t = TYPES[T[k]]; return { id: t.id, label: t.label, r: t.fit / FIT_RATIO + 0.02 }; }).sort((a, b) => a.r - b.r);
 // city keeps the original keys so old saves' bests still show
-const bestKey = (mode, diff, map) => mode + ':' + diff + (map === 'harbour' ? ':harbour' : '');
+const bestKey = (mode, diff, map) => mode + ':' + diff + (map === 'city' ? '' : ':' + map);
+const MAP_NAME = { city: 'City', harbour: 'Harbour', fair: 'Funfair' };
 const fmtSize = (r) => (r * 2).toFixed(r * 2 < 10 ? 1 : 0) + ' m';
 const fmtTime = (t) => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
@@ -142,7 +143,7 @@ function refreshMenu() {
   $('dailyCard').classList.toggle('hidden', !daily);
   if (daily) {
     const d = dailySpec(), dd = S.daily.date === d.key ? S.daily : null;
-    $('dailyCard').innerHTML = `<b>Daily #${d.num}</b> · ${d.map === 'harbour' ? 'Harbour' : 'City'} · Normal · 2:30<br>
+    $('dailyCard').innerHTML = `<b>Daily #${d.num}</b> · ${MAP_NAME[d.map]} · Normal · 2:30<br>
       <span class="cond">${d.cond.name}</span> — ${d.cond.desc}<br>
       Same city and rivals for everyone today. ${dd ? `Today's best: <b>${fmtSize(dd.best / 2)}</b>, #${dd.rank} (${dd.tries} ${dd.tries === 1 ? 'try' : 'tries'})` : 'Not played yet today.'}
       ${S.daily.streak > 1 && (S.daily.last === d.key || S.daily.last === prevDayKey(d.key)) ? ` · 🔥 ${S.daily.streak}-day streak` : ''}`;
@@ -152,8 +153,8 @@ function refreshMenu() {
   const b = S.best[bestKey(S.mode, S.diff, S.map)];
   if (daily) { $('bestLine').textContent = 'A new city every day at midnight.'; return; }
   $('bestLine').textContent = b ? (S.mode === 'timed'
-    ? `Best (${S.map}, ${S.diff}): ${fmtSize(b.size / 2)} · best finish #${b.rank}`
-    : `Best (${S.map}, ${S.diff}): ${fmtSize(b.size / 2)} · survived ${fmtTime(b.time)}`) : 'Tip: anything smaller than your hole falls in.';
+    ? `Best (${MAP_NAME[S.map]}, ${S.diff}): ${fmtSize(b.size / 2)} · best finish #${b.rank}`
+    : `Best (${MAP_NAME[S.map]}, ${S.diff}): ${fmtSize(b.size / 2)} · survived ${fmtTime(b.time)}`) : 'Tip: anything smaller than your hole falls in.';
 }
 
 function openSheet(kind) {
@@ -187,7 +188,7 @@ function openSheet(kind) {
       <p><b>Hole eats hole.</b> A hole clearly bigger than yours can swallow you whole. Get bigger, then hunt them.</p>
       <p><b>Dash.</b> ${isTouch ? 'The DASH button' : 'Space, Shift or right-click'} gives a burst of speed for a sliver of your size.</p>
       <p><b>Road crews.</b> The city sends repair trucks after whoever is in 1st place. A truck patches the first hole it reaches and shrinks it by a fifth. Lead it over a rival and they get patched instead.</p>
-      <p><b>Maps.</b> City has a downtown of skyscrapers. Harbour has an old town, a market square, warehouses, boatyards and container docks with cranes and a lighthouse on the quay.</p>
+      <p><b>Maps.</b> City has a downtown of skyscrapers. Harbour has an old town, a market square, warehouses, boatyards and container docks with cranes and a lighthouse on the quay. Funfair has game stalls, teacups, carousels, drop towers, roller coasters, Ferris wheels and a castle in the middle.</p>
       <p><b>Modes.</b> Round: biggest hole at the bell wins; if you're swallowed you respawn small. Endless: one life, see how big you get. Daily: one 2:30 round on today's city, with the same rivals and a condition of the day (rush hour, roadworks, big rivals…) for everyone; it changes at midnight.</p>
       <p>${isTouch ? '' : 'P or Esc pauses, M mutes.'}</p></div>`;
   }
@@ -308,7 +309,7 @@ function endRound() {
   $('toasts').innerHTML = '';
   $('btnCopy').classList.toggle('hidden', !round.daily);
   $('btnCopy').textContent = 'Copy result';
-  round.shareText = round.daily ? `Sinkhole.io Daily #${round.daily.num} (${round.daily.map === 'harbour' ? 'Harbour' : 'City'}, ${round.daily.cond.name}): ${fmtSize(size / 2)}, #${rank} of ${sim.holes.length}` : '';
+  round.shareText = round.daily ? `Sinkhole.io Daily #${round.daily.num} (${MAP_NAME[round.daily.map]}, ${round.daily.cond.name}): ${fmtSize(size / 2)}, #${rank} of ${sim.holes.length}` : '';
   $('overUnlocks').innerHTML = round.unlocks.length ? `<div class="un">🏆 ${round.unlocks.length} new award${round.unlocks.length > 1 ? 's' : ''}: ` + round.unlocks.map((id) => {
     const a = ACH.find((x) => x.id === id), c = COS.find((x) => x.ach === id);
     return `<b>${a.name}</b>${c ? ` <span class="rim">(${c.name} rim)</span>` : ''}`;
@@ -337,6 +338,8 @@ function handleEvents() {
       if (t.key === 'crane') unlock('crane');
       if (t.key === 'lighthouse') unlock('lighthouse');
       if (t.key === 'ship') unlock('ship');
+      if (t.key === 'castle') unlock('castle');
+      if (t.key === 'ferris') unlock('ferris');
       if (t.key === 'tree' && ++round.trees >= 25) unlock('trees');
       if (S.stats.eaten >= 1000) unlock('thousand');
       if (e.obj.fit > 4) { audio.crunch(); R.shake = Math.min(1.2, R.shake + e.obj.fit * 0.06); }
