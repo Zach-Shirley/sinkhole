@@ -173,6 +173,7 @@ export class Renderer {
     this.zoom = 1;
     this.buildHoleMeshes();
     this.buildCrewMeshes();
+    this.buildPuffs();
     this.shake = 0;
   }
 
@@ -248,6 +249,41 @@ export class Renderer {
     this.glow.renderOrder = 2;
     this.scene.add(this.glow);
     this.holeColor = new THREE.Color();
+  }
+
+  buildPuffs() {
+    const g = new THREE.IcosahedronGeometry(1, 1);
+    this.puffMax = 240;
+    this.puffMesh = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#efe8dc', transparent: true, opacity: 0.55, depthWrite: false }), this.puffMax);
+    this.puffMesh.frustumCulled = false; this.puffMesh.count = 0;
+    this.scene.add(this.puffMesh);
+    this.puffs = [];
+  }
+
+  // dust burst around a point; size scales the cloud
+  dust(x, z, size, n, color) {
+    for (let i = 0; i < n; i++) {
+      if (this.puffs.length >= this.puffMax) this.puffs.shift();
+      const a = Math.random() * Math.PI * 2, r = size * (0.6 + Math.random() * 0.5);
+      const sp = 1.5 + Math.random() * 2.5 + size * 0.3;
+      this.puffs.push({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, y: 0.3 + Math.random() * size * 0.4, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp,
+        vy: 1 + Math.random() * 2, life: 0, max: 0.9 + Math.random() * 0.8, s: 0.3 + Math.random() * 0.35 + size * 0.07 });
+    }
+  }
+
+  updatePuffs(dt) {
+    const M = this.tmpM;
+    let k = 0;
+    this.puffs = this.puffs.filter((p) => (p.life += dt) < p.max);
+    for (const p of this.puffs) {
+      p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt;
+      p.vx *= 1 - dt * 2.5; p.vz *= 1 - dt * 2.5; p.vy *= 1 - dt * 1.5;
+      const t = p.life / p.max, sc = p.s * (0.6 + 1.2 * t) * (1 - t * t);
+      M.makeScale(sc, sc * 0.8, sc); M.setPosition(p.x, p.y, p.z);
+      this.puffMesh.setMatrixAt(k++, M);
+    }
+    this.puffMesh.count = k;
+    this.puffMesh.instanceMatrix.needsUpdate = true;
   }
 
   buildCrewMeshes() {
@@ -445,6 +481,9 @@ export class Renderer {
     let touched = false;
     for (const e of events) {
       if (e.k === 'gone' || e.k === 'regrow' || e.k === 'fall') { this.updateObj(e.obj); touched = true; }
+      if (e.k === 'fall' && e.obj.fit > 2.6) this.dust(e.obj.x, e.obj.z, e.obj.fit, Math.min(14, 3 + e.obj.fit));
+      if (e.k === 'patch') this.dust(e.hole.x, e.hole.z, e.hole.r, 16);
+      if (e.k === 'holeEat') this.dust(e.victim.x, e.victim.z, e.victim.r, 10);
     }
     return touched;
   }
@@ -454,6 +493,8 @@ export class Renderer {
     // falling + regrowing objects
     for (const o of sim.falling) this.updateObj(o);
     for (const o of sim.objects) if (o.state === 3) this.updateObj(o);
+    if (sim.movers) for (const o of sim.movers) if (o.state === 0) this.updateObj(o);
+    this.updatePuffs(dt);
     for (const parts of this.meshes) for (const p of parts) p.instanceMatrix.needsUpdate = true;
     this.shadowMesh.instanceMatrix.needsUpdate = true;
 

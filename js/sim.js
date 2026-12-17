@@ -63,11 +63,11 @@ const BOT_RIMS = ['#8d99a6', '#a88a6a', '#7f9c7a', '#9b7fa0', '#6f8fb0', '#b07a6
 export const DIFFS = {
   easy: { bots: 18, skill: [0.2, 0.55], aggr: 0.25, crewEvery: 30, crewMax: 1, crewSpeed: 11 },
   normal: { bots: 26, skill: [0.35, 0.8], aggr: 0.45, crewEvery: 22, crewMax: 2, crewSpeed: 12.5 },
-  hard: { bots: 36, skill: [0.55, 1.0], aggr: 0.7, crewEvery: 15, crewMax: 3, crewSpeed: 14 },
+  hard: { bots: 36, skill: [0.5, 0.95], aggr: 0.6, crewEvery: 15, crewMax: 3, crewSpeed: 14 },
 };
 export const ROUND_TIME = 150;
 
-export const speedOf = (r) => 8 + 2.2 * Math.sqrt(r);
+export const speedOf = (r) => 10 + 0.7 * Math.sqrt(r);
 export const pitDepth = (r) => 3 + r * 2.2;
 
 export class Sim {
@@ -100,7 +100,7 @@ export class Sim {
       const b = this.addBot();
       if (this.mode === 'endless') {
         const roll = this.rand();
-        const r = roll < 0.5 ? START_R + this.rand() * 1.5 : roll < 0.85 ? 3 + this.rand() * 3 : 6 + this.rand() * 4;
+        const r = roll < 0.6 ? START_R + this.rand() * 1.2 : roll < 0.9 ? 2.5 + this.rand() * 1.5 : 4 + this.rand() * 2;
         this.setR(b, r);
       }
       this.placeSafe(b);
@@ -140,7 +140,8 @@ export class Sim {
       y: 0, vy: 0, tilt: 0, tax: 0, taz: 0, ox: 0, oz: 0, ft: 0, owner: null, counted: false, respawnAt: 0, grow: 1, spin: 0,
     };
     this.objects.push(o);
-    this.grid[this.cellOf(x, z)].push(o);
+    o.cell = this.cellOf(x, z);
+    this.grid[o.cell].push(o);
     return o;
   }
 
@@ -218,6 +219,23 @@ export class Sim {
         }
       }
     }
+    // moving traffic: right-hand lanes, wrap around the map edge
+    for (let k = 0; k <= N; k++) {
+      const c = roadCenter(k);
+      for (const vertical of [true, false]) {
+        const n = 1 + (R() * 2.2 | 0);
+        for (let q = 0; q < n; q++) {
+          const dir = R() < 0.5 ? 1 : -1;
+          const lane = c + dir * 1.8 * (vertical ? 1 : -1);
+          const along = -HALF + R() * SIZE;
+          const ty = R() < 0.12 ? T.bus : R() < 0.85 ? T.car : T.van;
+          const x = vertical ? lane : along, z = vertical ? along : lane;
+          const rot = vertical ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+          const o = P(ty, x, z, rot, true);
+          if (o) this.addMover(o, vertical ? 'z' : 'x', dir * (6 + R() * 3), -HALF - 4, HALF + 4, true);
+        }
+      }
+    }
     // block fill: sidewalks + lot details
     for (const b of this.blocks) {
       const ix = b.x0 + SW, iz = b.z0 + SW, L = BLOCK - 2 * SW;
@@ -237,7 +255,11 @@ export class Sim {
         for (let q = 0; q < people; q++) {
           const s = 1 + R() * (BLOCK - 2), off = 0.6 + R() * 1.6;
           const [px, pz] = e === 0 ? [b.x0 + s, b.z0 + off] : e === 1 ? [b.x0 + s, b.z0 + BLOCK - off] : e === 2 ? [b.x0 + off, b.z0 + s] : [b.x0 + BLOCK - off, b.z0 + s];
-          P(T.person, px, pz, R() * 6.28, true);
+          const o = P(T.person, px, pz, R() * 6.28, true);
+          if (o && R() < 0.55) {
+            const along = e < 2 ? 'x' : 'z', a0 = (along === 'x' ? b.x0 : b.z0) + 0.8;
+            this.addMover(o, along, (R() < 0.5 ? -1 : 1) * (1.1 + R() * 0.8), a0, a0 + BLOCK - 1.6, false);
+          }
         }
       }
       const rnd = (n, type, margin = 1) => {
@@ -250,6 +272,39 @@ export class Sim {
         rnd(8, T.person); rnd(3, T.bench); rnd(2, T.bin); rnd(2, T.kiosk, 2);
       } else if (b.kind === 'park') { rnd(16, T.tree, 1.3); rnd(7, T.bench); rnd(10, T.person); rnd(8, T.bush); rnd(3, T.bin); rnd(1, T.kiosk, 2); }
       else if (b.kind === 'parking') { rnd(4, T.person); rnd(4, T.cone); }
+    }
+  }
+
+  addMover(o, axis, v, a0, a1, wrap) {
+    o.mover = { axis, v, a0, a1, wrap };
+    this.movers = this.movers || [];
+    this.movers.push(o);
+  }
+
+  moveCell(o) {
+    const c = this.cellOf(o.x, o.z);
+    if (c === o.cell) return;
+    const arr = this.grid[o.cell], i = arr.indexOf(o);
+    if (i >= 0) { arr[i] = arr[arr.length - 1]; arr.pop(); }
+    o.cell = c; this.grid[c].push(o);
+  }
+
+  updateMovers(dt) {
+    if (!this.movers) return;
+    for (const o of this.movers) {
+      if (o.state !== 0) continue;
+      const m = o.mover;
+      let p = (m.axis === 'x' ? o.x : o.z) + m.v * dt;
+      if (m.wrap) {
+        if (p > m.a1) p = m.a0; else if (p < m.a0) p = m.a1;
+        // slow down behind a hole that is too big to cross? no: cars happily drive into holes
+      } else if (p > m.a1 || p < m.a0) {
+        m.v = -m.v; p = Math.max(m.a0, Math.min(m.a1, p));
+        o.rot = m.axis === 'x' ? (m.v > 0 ? Math.PI / 2 : -Math.PI / 2) : (m.v > 0 ? 0 : Math.PI);
+      }
+      if (!m.wrap && o.rotSet !== true) { o.rot = m.axis === 'x' ? (m.v > 0 ? Math.PI / 2 : -Math.PI / 2) : (m.v > 0 ? 0 : Math.PI); o.rotSet = true; }
+      if (m.axis === 'x') o.x = p; else o.z = p;
+      this.moveCell(o);
     }
   }
 
@@ -303,7 +358,7 @@ export class Sim {
       if (score > bestScore) { bestScore = score; best = [x, z]; }
     }
     h.x = best[0]; h.z = best[1]; h.tx = h.x; h.tz = h.z;
-    h.vx = h.vz = 0; h.spawnT = 1.2;
+    h.vx = h.vz = 0; h.spawnT = 3;
   }
 
   respawn(h) {
@@ -366,6 +421,7 @@ export class Sim {
     this.updateFalling(dt);
     this.updateCrews(dt);
     this.regrow(dt);
+    this.updateMovers(dt);
     this.boardT -= dt;
     if (this.boardT <= 0) { this.boardT = 0.25; this.updateBoard(); }
   }
@@ -535,7 +591,7 @@ export class Sim {
         const f = o.fit;
         o.respawnAt = this.t + (f < 1 ? 25 + this.rand() * 20 : f < 4 ? 45 + this.rand() * 35 : 90 + this.rand() * 60);
         // object goes back to its home spot when it regrows
-        o.x = o.hx; o.z = o.hz;
+        o.x = o.hx; o.z = o.hz; this.moveCell(o);
         this.gone.push(o);
         this.events.push({ k: 'gone', obj: o });
       } else keep.push(o);
