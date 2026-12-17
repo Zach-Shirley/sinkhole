@@ -365,12 +365,12 @@ export class Sim {
       else if (b.kind === 'warehouse') { rnd(12, T.crate); rnd(6, T.barrel); rnd(3, T.forklift, 2); rnd(3, T.person); rnd(2, T.van, 3); }
       else if (b.kind === 'drydock') { rnd(6, T.crate); rnd(6, T.barrel); rnd(5, T.person); rnd(2, T.forklift, 2); }
       else if (b.kind === 'terminal') { rnd(14, T.person); rnd(3, T.bench); rnd(2, T.bin); rnd(2, T.kiosk, 2); rnd(3, T.car, 2); }
-      else if (b.kind === 'castle') { rnd(12, T.person); rnd(4, T.cart, 1.5); rnd(4, T.bush); }
-      else if (b.kind === 'plaza') { rnd(10, T.person); rnd(3, T.cart, 1.5); rnd(3, T.bench); rnd(2, T.bin); }
-      else if (b.kind === 'ferris' || b.kind === 'coaster' || b.kind === 'droptower') { rnd(7, T.person); rnd(2, T.cart, 1.5); rnd(2, T.bin); rnd(3, T.bush); }
-      else if (b.kind === 'carousel') { rnd(9, T.person); rnd(2, T.cart, 1.5); rnd(2, T.bench); }
-      else if (b.kind === 'midway') { rnd(8, T.person); rnd(3, T.cart, 1.5); rnd(2, T.bin); }
-      else if (b.kind === 'picnic') { rnd(12, T.tree, 1.3); rnd(8, T.bench); rnd(10, T.person); rnd(6, T.bush); rnd(2, T.cart, 1.5); }
+      else if (b.kind === 'castle') { rnd(8, T.person); rnd(4, T.cart, 1.5); rnd(4, T.bush); }
+      else if (b.kind === 'plaza') { rnd(8, T.person); rnd(3, T.cart, 1.5); rnd(3, T.bench); rnd(2, T.bin); }
+      else if (b.kind === 'ferris' || b.kind === 'coaster' || b.kind === 'droptower') { rnd(5, T.person); rnd(2, T.cart, 1.5); rnd(2, T.bin); rnd(3, T.bush); }
+      else if (b.kind === 'carousel') { rnd(6, T.person); rnd(2, T.cart, 1.5); rnd(2, T.bench); }
+      else if (b.kind === 'midway') { rnd(5, T.person); rnd(3, T.cart, 1.5); rnd(2, T.bin); }
+      else if (b.kind === 'picnic') { rnd(12, T.tree, 1.3); rnd(6, T.bench); rnd(6, T.person); rnd(6, T.bush); rnd(2, T.cart, 1.5); }
       else if (b.kind === 'resort') { rnd(4, T.tree, 1.3); rnd(4, T.person); rnd(2, T.car, 2); rnd(3, T.bush); }
       else if (b.kind === 'boatyard') { rnd(6, T.barrel); rnd(4, T.crate); rnd(4, T.person); rnd(1, T.forklift, 2); }
       else if (b.kind === 'market') { rnd(16, T.person); rnd(6, T.crate); rnd(4, T.barrel); rnd(4, T.bench); rnd(3, T.bin); rnd(2, T.tree, 1.3); }

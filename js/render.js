@@ -209,8 +209,8 @@ function buildTypes() {
     base: merge([...[[-0.6, -0.95], [0.6, -0.95], [-0.6, 0.95], [0.6, 0.95]].map(([x, z]) => box(0.06, 0.8, 0.06, x, 1.35, z, '#ddd')), box(0.25, 0.42, 0.42, 0.66, 0, 0.6, '#1d1d1d'), box(0.25, 0.42, 0.42, -0.66, 0, 0.6, '#1d1d1d'), box(1.2, 0.08, 0.6, 0, 1.36, 0, '#f4f4f4')]),
     palette: ['#ff6fa8', '#ffd23f', '#4cc9f0', '#7bd389', '#ff9f1c'] };
   D.teacup = {
-    tint: merge([cyl(1.05, 0.7, 0.95, 0, 0.3, 0, '#ffffff', 10)]),
-    base: merge([cyl(1.1, 1.1, 0.2, 0, 0, 0, '#f4f4f4', 12), cyl(0.9, 0.9, 0.04, 0, 1.25, 0, '#5a3b26', 10), box(0.2, 0.55, 0.15, 1.1, 0.55, 0, '#f4f4f4')]),
+    tint: merge([cyl(1.05, 0.7, 0.95, 0, 0.3, 0, '#ffffff', 8)]),
+    base: merge([cyl(1.1, 1.1, 0.2, 0, 0, 0, '#f4f4f4', 8), cyl(0.9, 0.9, 0.04, 0, 1.25, 0, '#5a3b26', 8), box(0.2, 0.55, 0.15, 1.1, 0.55, 0, '#f4f4f4')]),
     palette: ['#ff8fab', '#a0c4ff', '#caffbf', '#ffd6a5', '#bdb2ff', '#fdffb6'] };
   D.stall = {
     tint: merge([box(3.4, 0.3, 2.8, 0, 2.7, 0, '#ffffff')]),
@@ -232,8 +232,7 @@ function buildTypes() {
     const prof = (z) => 3 + 8.5 * Math.max(0, Math.sin((z + 11) / 22 * Math.PI)) * (0.55 + 0.45 * Math.cos((z + 11) / 22 * Math.PI * 2 + 0.6));
     const base = [], tint = [];
     for (const x of [-2.3, 2.3]) {
-      for (let z = -11; z < 11; z += 2) { base.push(strut(x - 0.45, prof(z), z, x - 0.45, prof(z + 2), z + 2, 0.18, '#555')); base.push(strut(x + 0.45, prof(z), z, x + 0.45, prof(z + 2), z + 2, 0.18, '#555'));
-        tint.push(strut(x, prof(z) - 0.25, z, x, prof(z + 2) - 0.25, z + 2, 0.5, '#ffffff')); }
+      for (let z = -11; z < 11; z += 2) tint.push(strut(x, prof(z) - 0.25, z, x, prof(z + 2) - 0.25, z + 2, 0.55, '#ffffff'));
       for (let z = -10; z <= 10; z += 4) base.push(box(0.35, prof(z) - 0.3, 0.35, x, 0, z, '#f4f4f4'));
     }
     base.push(box(7.6, 0.3, 1.2, 0, prof(-10) - 0.4, -10, '#f4f4f4'));
