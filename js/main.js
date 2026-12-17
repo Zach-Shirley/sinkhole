@@ -1,0 +1,461 @@
+import { Sim, TYPES, T, ROUND_TIME, DIFFS } from './sim.js';
+import { Renderer } from './render.js';
+import { Audio } from './audio.js';
+import { ACH, COS, load, save, cosUnlocked } from './meta.js';
+
+const $ = (id) => document.getElementById(id);
+const S = load();
+const audio = new Audio();
+// ?mute forces silence for this visit without touching the saved setting (used for testing)
+const forceMute = new URLSearchParams(location.search).has('mute');
+audio.setMuted(!!S.muted || forceMute);
+
+const gl = $('gl'), h2 = $('hud2d');
+const ctx2 = h2.getContext('2d');
+let R;
+try { R = new Renderer(gl); } catch (e) {
+  document.body.innerHTML = '<div style="padding:40px;text-align:center;color:#fff">This game needs WebGL, which this browser has turned off.</div>';
+  throw e;
+}
+
+let sim = null, state = 'menu', round = null;
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+
+// ---------- layout ----------
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  R.resize(w, h);
+  const pr = Math.min(devicePixelRatio || 1, 2);
+  h2.width = w * pr; h2.height = h * pr;
+  ctx2.setTransform(pr, 0, 0, pr, 0, 0);
+}
+addEventListener('resize', resize);
+resize();
+
+// ---------- input ----------
+const input = { dx: 0, dz: 0, mag: 0, dash: false };
+const keys = new Set();
+let mouse = null, joy = null;
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if ((k === 'escape' || k === 'p') && (state === 'play' || state === 'pause')) { togglePause(); e.preventDefault(); return; }
+  if (k === 'm') { toggleMute(); return; }
+  if (k === 'enter' && (state === 'menu' || state === 'over')) { startRound(); return; }
+  if (k === ' ' || k === 'shift') { input.dash = true; e.preventDefault(); }
+  keys.add(k);
+});
+addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+gl.addEventListener('pointerdown', (e) => {
+  audio.init();
+  if (e.pointerType === 'mouse') { mouse = { x: e.clientX, y: e.clientY }; return; }
+  joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+});
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') { mouse = { x: e.clientX, y: e.clientY }; return; }
+  if (joy && e.pointerId === joy.id) {
+    joy.x = e.clientX; joy.y = e.clientY;
+    // drag the origin along so long drags stay responsive
+    const dx = joy.x - joy.ox, dy = joy.y - joy.oy, l = Math.hypot(dx, dy), max = 70;
+    if (l > max) { joy.ox = joy.x - dx / l * max; joy.oy = joy.y - dy / l * max; }
+  }
+});
+const endJoy = (e) => { if (joy && e.pointerId === joy.id) joy = null; };
+addEventListener('pointerup', endJoy); addEventListener('pointercancel', endJoy);
+gl.addEventListener('contextmenu', (e) => e.preventDefault());
+gl.addEventListener('mousedown', (e) => { if (e.button === 2 || e.button === 1) input.dash = true; });
+
+const tmpP = { x: 0, y: 0, z: 0 };
+function readInput() {
+  let kx = 0, ky = 0;
+  if (keys.has('a') || keys.has('arrowleft')) kx -= 1;
+  if (keys.has('d') || keys.has('arrowright')) kx += 1;
+  if (keys.has('w') || keys.has('arrowup')) ky -= 1;
+  if (keys.has('s') || keys.has('arrowdown')) ky += 1;
+  if (kx || ky) { input.dx = kx; input.dz = ky; input.mag = 1; return; }
+  if (joy) {
+    const dx = joy.x - joy.ox, dy = joy.y - joy.oy, l = Math.hypot(dx, dy);
+    if (l < 6) { input.mag = 0; return; }
+    input.dx = dx / l; input.dz = dy / l; input.mag = Math.min(1, l / 55);
+    return;
+  }
+  if (mouse && !isTouch) {
+    const p = sim.player;
+    R.project(p.x, 0, p.z, tmpP);
+    const dx = mouse.x - tmpP.x, dy = mouse.y - tmpP.y, l = Math.hypot(dx, dy);
+    const dead = 10;
+    if (l < dead) { input.mag = 0; return; }
+    input.dx = dx / l; input.dz = dy / l; input.mag = Math.min(1, (l - dead) / 110);
+    return;
+  }
+  input.mag = 0;
+}
+
+// ---------- UI wiring ----------
+function setSeg(id, val) { for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === val); }
+function bindSeg(id, key) {
+  for (const b of $(id).children) b.addEventListener('click', () => { audio.init(); audio.click(); S[key] = b.dataset.v; save(S); setSeg(id, S[key]); refreshMenu(); });
+}
+bindSeg('segMode', 'mode'); bindSeg('segDiff', 'diff');
+$('btnPlay').addEventListener('click', () => { audio.init(); startRound(); });
+$('btnAgain').addEventListener('click', () => { audio.init(); startRound(); });
+$('btnRestart').addEventListener('click', () => startRound());
+$('btnResume').addEventListener('click', () => togglePause());
+$('btnPause').addEventListener('click', () => togglePause());
+$('btnQuit').addEventListener('click', () => toMenu());
+$('btnOverMenu').addEventListener('click', () => toMenu());
+$('btnMute').addEventListener('click', () => toggleMute());
+$('btnMuteMenu').addEventListener('click', () => { audio.init(); toggleMute(); });
+$('btnDash').addEventListener('pointerdown', (e) => { e.stopPropagation(); input.dash = true; });
+$('btnStyle').addEventListener('click', () => openSheet('style'));
+$('btnAwards').addEventListener('click', () => openSheet('awards'));
+$('btnHow').addEventListener('click', () => openSheet('how'));
+$('btnSheetClose').addEventListener('click', () => $('sheet').classList.add('hidden'));
+$('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') $('sheet').classList.add('hidden'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') togglePause(); });
+
+function toggleMute() {
+  S.muted = !S.muted; save(S); audio.setMuted(S.muted || forceMute);
+  $('btnMute').textContent = S.muted ? '🔇' : '🔊';
+  $('btnMuteMenu').textContent = 'Sound: ' + (S.muted ? 'off' : 'on');
+}
+$('btnMute').textContent = S.muted ? '🔇' : '🔊';
+$('btnMuteMenu').textContent = 'Sound: ' + (S.muted ? 'off' : 'on');
+
+const fmtSize = (r) => (r * 2).toFixed(r * 2 < 10 ? 1 : 0) + ' m';
+const fmtTime = (t) => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+
+function refreshMenu() {
+  setSeg('segMode', S.mode); setSeg('segDiff', S.diff);
+  const got = ACH.filter((a) => S.ach[a.id]).length;
+  $('awardCount').textContent = `${got}/${ACH.length}`;
+  const b = S.best[S.mode + ':' + S.diff];
+  $('bestLine').textContent = b ? (S.mode === 'timed'
+    ? `Best on ${S.diff}: ${fmtSize(b.size / 2)} · best finish #${b.rank}`
+    : `Best on ${S.diff}: ${fmtSize(b.size / 2)} · survived ${fmtTime(b.time)}`) : 'Tip: anything smaller than your hole falls in.';
+}
+
+function openSheet(kind) {
+  audio.init(); audio.click();
+  const body = $('sheetBody');
+  $('sheet').classList.remove('hidden');
+  if (kind === 'style') {
+    $('sheetTitle').textContent = 'Rim style';
+    body.innerHTML = '<div class="grid">' + COS.map((c) => {
+      const un = cosUnlocked(S, c);
+      const a = c.ach && ACH.find((x) => x.id === c.ach);
+      return `<button class="cos ${S.cos === c.id ? 'on' : ''} ${un ? '' : 'locked'} ${c.glow ? 'glow' : ''} ${c.rainbow ? 'rainbow' : ''}" data-id="${c.id}" style="--c:${c.color}">
+        <div class="sw"></div>${c.name}<small>${un ? (S.cos === c.id ? 'Equipped' : 'Tap to equip') : '🔒 ' + a.name}</small></button>`;
+    }).join('') + '</div>';
+    for (const b of body.querySelectorAll('.cos')) b.addEventListener('click', () => {
+      const c = COS.find((x) => x.id === b.dataset.id);
+      if (!cosUnlocked(S, c)) { toast(`Unlock with <b>${ACH.find((x) => x.id === c.ach).name}</b>`, ACH.find((x) => x.id === c.ach).desc); return; }
+      S.cos = c.id; save(S); audio.click(); openSheet('style');
+    });
+  } else if (kind === 'awards') {
+    $('sheetTitle').textContent = `Awards ${ACH.filter((a) => S.ach[a.id]).length}/${ACH.length}`;
+    body.innerHTML = ACH.map((a) => {
+      const c = COS.find((x) => x.ach === a.id);
+      return `<div class="ach ${S.ach[a.id] ? 'got' : ''}"><div class="ic">${S.ach[a.id] ? '★' : '·'}</div><div class="tx"><b>${a.name}</b>${a.desc}${c ? `<div class="rw">Unlocks rim: ${c.name}</div>` : ''}</div></div>`;
+    }).join('') + `<p style="color:var(--mute);font-size:13px">Lifetime: ${S.stats.eaten.toLocaleString()} things swallowed · ${S.stats.rivals} rivals · ${S.stats.wins} wins in ${S.stats.rounds} rounds</p>`;
+  } else {
+    $('sheetTitle').textContent = 'How to play';
+    body.innerHTML = `<div class="how">
+      <p><b>Steer the hole.</b> ${isTouch ? 'Drag anywhere on the screen.' : 'Point with the mouse, or use WASD / arrow keys.'}</p>
+      <p><b>Swallow.</b> Anything that fits inside your hole tips in and falls. Each thing you swallow makes you bigger: cones and people first, then cars, buses, houses, towers.</p>
+      <p><b>Hole eats hole.</b> A hole clearly bigger than yours can swallow you whole. Get bigger, then hunt them.</p>
+      <p><b>Dash.</b> ${isTouch ? 'The DASH button' : 'Space, Shift or right-click'} gives a burst of speed for a sliver of your size.</p>
+      <p><b>Road crews.</b> The city sends repair trucks after whoever is in 1st place. A truck patches the first hole it reaches and shrinks it by a fifth. Lead it over a rival and they get patched instead.</p>
+      <p><b>Modes.</b> Round: biggest hole at the bell wins; if you're swallowed you respawn small. Endless: one life, see how big you get.</p>
+      <p>${isTouch ? '' : 'P or Esc pauses, M mutes.'}</p></div>`;
+  }
+}
+
+// ---------- toasts ----------
+function toast(title, sub, feed = false) {
+  const d = document.createElement('div');
+  d.className = 'toast' + (feed ? ' feed' : '');
+  d.innerHTML = sub ? `<b>${title}</b>${sub}` : title;
+  const box = $('toasts');
+  box.appendChild(d);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => d.remove(), feed ? 2100 : 3300);
+}
+
+// ---------- achievements ----------
+function unlock(id) {
+  if (S.ach[id]) return;
+  S.ach[id] = Date.now(); save(S);
+  const a = ACH.find((x) => x.id === id);
+  const c = COS.find((x) => x.ach === id);
+  round.unlocks.push(id);
+  audio.unlock();
+  toast('🏆 ' + a.name, c ? `New rim unlocked: ${c.name}` : a.desc);
+}
+
+// ---------- round flow ----------
+function startRound() {
+  $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden'); $('sheet').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  $('toasts').innerHTML = '';
+  const cos = COS.find((c) => c.id === S.cos && cosUnlocked(S, c)) || COS[0];
+  sim = new Sim({ mode: S.mode, diff: S.diff, rim: cos.color });
+  R.setSim(sim);
+  R.zoom = 1;
+  round = { cos, trees: 0, carTimes: [], unlocks: [], startStats: { ...S.stats }, patched: 0, wasLeader: false, leaderT: 0, crewOnMe: false, saved: false, eatenBy: null };
+  state = 'play';
+  $('btnDash').classList.toggle('hidden', !isTouch);
+  $('timer').classList.toggle('low', false);
+  const hint = $('hint');
+  hint.innerHTML = isTouch ? 'Drag anywhere to steer · swallow anything smaller than your hole' : 'Point the mouse (or WASD) to steer · swallow anything smaller than your hole';
+  hint.classList.remove('hidden');
+  round.hintT = S.hintSeen ? 4 : 7;
+  S.hintSeen = true; save(S);
+  last = performance.now(); acc = 0;
+}
+
+function togglePause() {
+  if (state === 'play') { state = 'pause'; $('pause').classList.remove('hidden'); }
+  else if (state === 'pause') { state = 'play'; $('pause').classList.add('hidden'); last = performance.now(); }
+}
+
+function toMenu() {
+  state = 'menu';
+  $('pause').classList.add('hidden'); $('over').classList.add('hidden'); $('hud').classList.add('hidden');
+  $('menu').classList.remove('hidden');
+  refreshMenu();
+}
+
+function endRound() {
+  state = 'over';
+  const p = sim.player;
+  sim.updateBoard();
+  const rank = p.alive ? sim.rankOf(p) : sim.board.length + 1;
+  const timed = sim.mode === 'timed';
+  const size = timed ? p.r * 2 : p.peak * 2;
+  S.stats.rounds++;
+  if (timed && rank === 1) { S.stats.wins++; unlock('win'); if (sim.diffKey === 'hard') unlock('winHard'); }
+  if (timed && rank <= 3 && round.patched === 0) unlock('getaway');
+  const key = sim.mode + ':' + sim.diffKey;
+  const prev = S.best[key];
+  const surv = sim.t;
+  let newBest = false;
+  if (!prev || size > prev.size) { newBest = true; }
+  S.best[key] = {
+    size: Math.max(size, prev?.size || 0),
+    rank: Math.min(timed ? rank : 99, prev?.rank || 99),
+    time: Math.max(timed ? 0 : surv, prev?.time || 0),
+  };
+  S.stats.bestSize = Math.max(S.stats.bestSize, p.peak * 2);
+  save(S);
+  audio.bell();
+  $('hud').classList.add('hidden');
+  $('over').classList.remove('hidden');
+  if (timed) {
+    $('overTitle').textContent = rank === 1 ? '🏆 Biggest at the bell!' : `Time! You finished #${rank}`;
+    const top = sim.board[0];
+    $('overSub').textContent = rank === 1 ? `Out of ${sim.holes.length} holes on ${sim.diffKey}.` : `${top.name} won at ${fmtSize(top.r)}.`;
+  } else {
+    $('overTitle').textContent = 'Swallowed!';
+    $('overSub').textContent = `${round.eatenBy || 'A bigger hole'} got you after ${fmtTime(surv)}.`;
+  }
+  const eaten = S.stats.eaten - round.startStats.eaten, rivals = S.stats.rivals - round.startStats.rivals;
+  $('overStats').innerHTML = `
+    <div><b>${fmtSize(size / 2)}</b>${timed ? 'final size' : 'peak size'}${newBest ? ' · best!' : ''}</div>
+    <div><b>${eaten}</b>things swallowed</div>
+    <div><b>${rivals}</b>rivals swallowed</div>
+    <div><b>${timed ? '#' + rank : fmtTime(surv)}</b>${timed ? 'final rank' : 'survived'}</div>`;
+  $('toasts').innerHTML = '';
+  $('overUnlocks').innerHTML = round.unlocks.length ? `<div class="un">🏆 ${round.unlocks.length} new award${round.unlocks.length > 1 ? 's' : ''}: ` + round.unlocks.map((id) => {
+    const a = ACH.find((x) => x.id === id), c = COS.find((x) => x.ach === id);
+    return `<b>${a.name}</b>${c ? ` <span class="rim">(${c.name} rim)</span>` : ''}`;
+  }).join(', ') + '</div>' : '';
+}
+
+// ---------- events → audio, stats, achievements ----------
+function handleEvents() {
+  const p = sim.player;
+  const touched = R.syncEvents(sim.events);
+  for (const e of sim.events) {
+    if (e.k === 'fall' && e.hole === p) {
+      audio.gulp(e.obj.fit);
+    } else if (e.k === 'eat' && e.hole === p) {
+      const t = TYPES[e.obj.type];
+      S.stats.eaten++;
+      unlock('first');
+      if (t.key === 'car' || t.key === 'van') {
+        if (t.key === 'car') unlock('car');
+        round.carTimes.push(sim.t); round.carTimes = round.carTimes.filter((x) => sim.t - x < 10);
+        if (round.carTimes.length >= 10) unlock('jam');
+      }
+      if (t.key === 'bus') unlock('bus');
+      if (t.key === 'house') unlock('house');
+      if (t.key === 'tower') unlock('tower');
+      if (t.key === 'tree' && ++round.trees >= 25) unlock('trees');
+      if (S.stats.eaten >= 1000) unlock('thousand');
+      if (e.obj.fit > 4) { audio.crunch(); R.shake = Math.min(1.2, R.shake + e.obj.fit * 0.06); }
+    } else if (e.k === 'holeEat') {
+      if (e.hole === p) {
+        S.stats.rivals++; audio.holeEat(); R.shake = Math.min(1.2, R.shake + 0.5);
+        unlock('rival');
+        if (p.kills >= 5) unlock('serial');
+        if (e.wasLeader) unlock('kingslayer');
+        toast(`You swallowed <b>${esc(e.victim.name)}</b>`, '', true);
+      } else if (e.victim === p) {
+        audio.death(); round.eatenBy = e.hole.name;
+        if (sim.mode === 'timed') toast(`Swallowed by <b>${esc(e.hole.name)}</b>`, 'Respawning small…');
+      }
+    } else if (e.k === 'crew') {
+      if (e.crew.target === p) { audio.siren(); }
+    } else if (e.k === 'patch') {
+      if (e.hole === p) { round.patched++; S.stats.patched++; audio.patch(); R.shake = Math.min(1.2, R.shake + 0.4); toast('🚧 Patched! The road crew shrank you', '', true); }
+      else if (e.target === p) { unlock('decoy'); toast(`🚧 The crew patched <b>${esc(e.hole.name)}</b> instead!`, '', true); }
+    } else if (e.k === 'dash' && e.hole === p) audio.dash();
+    else if (e.k === 'end') { /* handled in loop */ }
+  }
+  sim.events.length = 0;
+  return touched;
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function checkProgress(dt) {
+  const p = sim.player;
+  if (!p.alive) return;
+  const d = p.r * 2;
+  if (d >= 10) unlock('size10');
+  if (d >= 25) unlock('size25');
+  if (d >= 50) unlock('size50');
+  if (sim.leader === p && sim.t > 5) unlock('leader');
+  if (sim.mode === 'endless' && sim.t >= 300) unlock('endless5');
+}
+
+// ---------- HUD ----------
+let boardT = 0;
+function updateHud(dt) {
+  const p = sim.player;
+  if (sim.mode === 'timed') { $('timer').textContent = fmtTime(sim.timeLeft); $('timer').classList.toggle('low', sim.timeLeft <= 10); }
+  else $('timer').textContent = fmtTime(sim.t);
+  boardT -= dt;
+  if (boardT <= 0) {
+    boardT = 0.3;
+    const b = sim.board;
+    const myRank = b.indexOf(p);
+    const rows = b.slice(0, 5).map((h, i) => `<div class="r ${h === p ? 'me' : ''}"><span>${i + 1}.</span><span class="n">${i === 0 ? '👑 ' : ''}${esc(h.name)}</span><span class="s">${fmtSize(h.r)}</span></div>`);
+    if (myRank >= 5) rows.push(`<div class="sep"></div><div class="r me"><span>${myRank + 1}.</span><span class="n">${esc(p.name)}</span><span class="s">${fmtSize(p.r)}</span></div>`);
+    if (myRank < 0) rows.push(`<div class="sep"></div><div class="r me"><span>–</span><span class="n">${esc(p.name)}</span><span class="s">respawning</span></div>`);
+    $('board').innerHTML = rows.join('');
+    $('sizeTxt').textContent = p.alive ? fmtSize(p.r) : '—';
+    $('rankTxt').textContent = myRank >= 0 ? `#${myRank + 1} of ${b.length}` : '';
+  }
+  const chasing = sim.crews.some((c) => c.target === p && c.state === 'chase');
+  $('crewWarn').classList.toggle('hidden', !chasing);
+  $('btnDash').classList.toggle('cd', p.dashCd > 0 || p.r < 1.9);
+  if (round.hintT > 0) { round.hintT -= dt; if (round.hintT <= 0) $('hint').classList.add('hidden'); }
+  const rs = $('respawn');
+  if (!p.alive && sim.mode === 'timed') { rs.classList.remove('hidden'); rs.textContent = `Respawning in ${Math.max(0, p.respawnT).toFixed(1)}…`; }
+  else rs.classList.add('hidden');
+}
+
+// labels + crew arrows on the 2D layer
+const lp = { x: 0, y: 0, z: 0 };
+function drawLabels() {
+  const w = innerWidth, h = innerHeight;
+  ctx2.clearRect(0, 0, w, h);
+  if (state !== 'play' && state !== 'pause') return;
+  ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
+  const p = sim.player;
+  for (const ho of sim.holes) {
+    if (!ho.alive) continue;
+    R.project(ho.x, 0, ho.z - ho.r * 1.1, lp);
+    if (lp.z > 1 || lp.x < -60 || lp.x > w + 60 || lp.y < -30 || lp.y > h + 30) continue;
+    const big = ho.r > p.r * 1.15, small = p.r > ho.r * 1.15;
+    const fs = Math.max(11, Math.min(18, 11 + ho.r * 0.4));
+    ctx2.font = `800 ${fs}px system-ui, sans-serif`;
+    const label = (sim.leader === ho ? '👑 ' : '') + (ho.player ? 'You' : ho.name);
+    ctx2.lineWidth = 3.5; ctx2.strokeStyle = 'rgba(10,4,6,0.75)';
+    ctx2.strokeText(label, lp.x, lp.y - 6);
+    ctx2.fillStyle = ho.player ? '#ffd6da' : big ? '#ff8a8a' : small ? '#b6f5a8' : '#ffffff';
+    ctx2.fillText(label, lp.x, lp.y - 6);
+  }
+  // offscreen crew arrows
+  for (const c of sim.crews) {
+    R.project(c.x, 0, c.z, lp);
+    const on = lp.z < 1 && lp.x > 0 && lp.x < w && lp.y > 0 && lp.y < h;
+    if (on) continue;
+    R.project(p.x, 0, p.z, tmpP);
+    let dx = lp.x - tmpP.x, dy = lp.y - tmpP.y;
+    if (lp.z > 1) { dx = -dx; dy = -dy; }
+    const a = Math.atan2(dy, dx);
+    const m = 34;
+    const ex = Math.max(m, Math.min(w - m, w / 2 + Math.cos(a) * w)), ey = Math.max(m + 40, Math.min(h - m - 60, h / 2 + Math.sin(a) * h));
+    ctx2.save(); ctx2.translate(ex, ey); ctx2.rotate(a);
+    ctx2.fillStyle = c.target === p ? '#ff7a1a' : 'rgba(255,170,90,0.6)';
+    ctx2.beginPath(); ctx2.moveTo(16, 0); ctx2.lineTo(-8, -11); ctx2.lineTo(-8, 11); ctx2.closePath(); ctx2.fill();
+    ctx2.restore();
+    ctx2.font = '16px system-ui'; ctx2.fillText('🚧', ex - Math.cos(a) * 22, ey - Math.sin(a) * 22);
+  }
+  // joystick
+  if (joy && state === 'play') {
+    ctx2.strokeStyle = 'rgba(255,255,255,0.35)'; ctx2.lineWidth = 3;
+    ctx2.beginPath(); ctx2.arc(joy.ox, joy.oy, 55, 0, Math.PI * 2); ctx2.stroke();
+    ctx2.fillStyle = 'rgba(214,58,70,0.55)';
+    const dx = joy.x - joy.ox, dy = joy.y - joy.oy, l = Math.min(55, Math.hypot(dx, dy)), a = Math.atan2(dy, dx);
+    ctx2.beginPath(); ctx2.arc(joy.ox + Math.cos(a) * l, joy.oy + Math.sin(a) * l, 22, 0, Math.PI * 2); ctx2.fill();
+  }
+}
+
+// ---------- loop ----------
+let last = performance.now(), acc = 0, time = 0;
+const STEP = 1 / 60;
+const perf = { frames: 0, sum: 0, worst: 0, list: [] };
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  time += dt;
+  if (state === 'play') {
+    readInput();
+    acc += dt;
+    let n = 0;
+    while (acc >= STEP && n < 6) {
+      sim.step(STEP, input);
+      input.dash = false;
+      acc -= STEP; n++;
+      handleEvents();
+      if (sim.over) break;
+    }
+    if (acc > STEP * 6) acc = 0;
+    checkProgress(dt);
+    S.stats.timePlayed += dt;
+    updateHud(dt);
+    if (sim.over) { endRound(); }
+  }
+  if (sim) {
+    const t0 = performance.now();
+    R.render(state === 'play' ? dt : 0, sim, round ? round.cos : null, time);
+    const ft = performance.now() - t0;
+    perf.frames++; perf.sum += dt; perf.list.push(dt * 1000); if (perf.list.length > 300) perf.list.shift();
+  }
+  drawLabels();
+}
+
+// attract mode behind the menu: a bot-only city
+function attract() {
+  sim = new Sim({ mode: 'endless', diff: 'normal', autopilot: 0.7 });
+  R.setSim(sim);
+  R.zoom = 1.6;
+  round = null;
+}
+setInterval(() => { if (state === 'menu' && sim) { for (let i = 0; i < 2; i++) sim.step(1 / 60, input); sim.events.length = 0; if (sim.over) attract(); } }, 33);
+
+// save stats periodically
+setInterval(() => { if (state === 'play') save(S); }, 5000);
+
+refreshMenu();
+attract();
+requestAnimationFrame(frame);
+
+// test hook
+window.__sink = {
+  get sim() { return sim; }, get state() { return state; }, R, S, startRound, toMenu, input,
+  perf, fps() { const l = perf.list; return l.length ? 1000 / (l.reduce((a, b) => a + b, 0) / l.length) : 0; },
+};
