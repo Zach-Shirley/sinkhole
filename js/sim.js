@@ -77,6 +77,8 @@ export const DIFFS = {
   normal: { bots: 26, skill: [0.35, 0.8], aggr: 0.45, crewEvery: 22, crewMax: 2, crewSpeed: 12.5 },
   hard: { bots: 36, skill: [0.5, 0.95], aggr: 0.58, crewEvery: 15, crewMax: 3, crewSpeed: 14 },
 };
+// per-map tuning: Harbour Normal ran a little harder than City Normal (Endless bot-player medians ~165 s vs ~200 s, 120 seeds each)
+export const MAP_TUNE = { harbour: { normal: { aggr: 0.42 } } };
 export const ROUND_TIME = 150;
 
 export const speedOf = (r) => 10 + 0.7 * Math.sqrt(r);
@@ -87,7 +89,8 @@ export class Sim {
     this.mode = opts.mode || 'timed';
     this.map = opts.map === 'harbour' ? 'harbour' : 'city';
     this.diffKey = opts.diff || 'normal';
-    this.diff = DIFFS[this.diffKey];
+    this.diff = { ...DIFFS[this.diffKey], ...(MAP_TUNE[this.map]?.[this.diffKey] || {}), ...(opts.diffOver || {}) };
+    this.traffic = opts.traffic || 1;
     this.seed = opts.seed ?? ((Math.random() * 1e9) | 0);
     this.rand = makeRng(this.seed);
     this.t = 0;
@@ -111,7 +114,7 @@ export class Sim {
     const nb = opts.bots ?? this.diff.bots;
     for (let i = 0; i < nb; i++) {
       const b = this.addBot();
-      if (this.mode === 'endless') {
+      if (this.mode === 'endless' || opts.bigRivals) {
         const roll = this.rand();
         const r = roll < 0.6 ? START_R + this.rand() * 1.2 : roll < 0.9 ? 2.5 + this.rand() * 1.5 : 4 + this.rand() * 2;
         this.setR(b, r);
@@ -266,7 +269,7 @@ export class Sim {
     for (let k = 0; k <= N; k++) {
       const c = roadCenter(k);
       for (const vertical of [true, false]) {
-        const n = 1 + (R() * 2.2 | 0);
+        const n = Math.round((1 + (R() * 2.2 | 0)) * this.traffic);
         for (let q = 0; q < n; q++) {
           const dir = R() < 0.5 ? 1 : -1;
           const lane = c + dir * 1.8 * (vertical ? 1 : -1);
@@ -274,7 +277,12 @@ export class Sim {
           const ty = R() < 0.12 ? T.bus : R() < 0.85 ? T.car : T.van;
           const x = vertical ? lane : along, z = vertical ? along : lane;
           const rot = vertical ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-          const o = P(ty, x, z, rot, true);
+          let o = P(ty, x, z, rot, true);
+          // rush hour: extra cars retry a few spots instead of giving up on the first overlap
+          for (let tries = 0; !o && q > 0 && this.traffic > 1 && tries < 6; tries++) {
+            const al = -HALF + R() * SIZE;
+            o = P(ty, vertical ? lane : al, vertical ? al : lane, rot, true);
+          }
           if (o) this.addMover(o, vertical ? 'z' : 'x', dir * (6 + R() * 3), -HALF - 4, HALF + 4, true);
         }
       }

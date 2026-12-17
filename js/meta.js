@@ -26,6 +26,8 @@ export const ACH = [
   { id: 'lighthouse', name: 'Lights Out', desc: 'Swallow the Harbour lighthouse.' },
   { id: 'ship', name: 'Abandon Ship', desc: 'Swallow a cargo ship in the Harbour dry docks.' },
   { id: 'combo50', name: 'Chain Reaction', desc: 'Chain 50 swallows, each within 1.2 s of the last.' },
+  { id: 'daily', name: 'Daily Digger', desc: 'Finish a Daily round.' },
+  { id: 'streak3', name: 'Three-Day Dig', desc: 'Play the Daily three days in a row.' },
 ];
 
 // rim cosmetics
@@ -44,6 +46,7 @@ export const COS = [
   { id: 'beacon', name: 'Beacon', color: '#ffe08a', glow: true, pulse: true, ach: 'lighthouse' },
   { id: 'deepsea', name: 'Deep Sea', color: '#1e6bff', glow: true, pulse: true, ach: 'ship' },
   { id: 'candy', name: 'Candy', color: '#ff5fd2', glow: true, ach: 'combo50' },
+  { id: 'sunrise', name: 'Sunrise', color: '#ff9a3c', glow: true, pulse: true, ach: 'streak3' },
   { id: 'ghost', name: 'Ghost', color: '#ffffff', glow: true, pulse: true, ach: 'thousand' },
   { id: 'rainbow', name: 'Rainbow', color: '#ffffff', glow: true, rainbow: true, ach: 'winHard' },
 ];
@@ -54,6 +57,7 @@ function defaults() {
     stats: { eaten: 0, rivals: 0, rounds: 0, wins: 0, patched: 0, bestSize: 0, timePlayed: 0 },
     best: {}, // "mode:diff" -> { size, rank, time }
     hintSeen: false,
+    daily: { date: '', best: 0, rank: 0, tries: 0, streak: 0, last: '' },
   };
 }
 
@@ -64,10 +68,33 @@ export function load() {
     if (!raw) return d;
     const s = JSON.parse(raw);
     // forward-compatible merge so old saves keep loading
-    return { ...d, ...s, stats: { ...d.stats, ...(s.stats || {}) }, ach: { ...(s.ach || {}) }, best: { ...(s.best || {}) } };
+    return { ...d, ...s, stats: { ...d.stats, ...(s.stats || {}) }, ach: { ...(s.ach || {}) }, best: { ...(s.best || {}) }, daily: { ...d.daily, ...(s.daily || {}) } };
   } catch (e) { return d; }
 }
 
 export function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* private mode */ } }
 
 export const cosUnlocked = (s, c) => !c.ach || !!s.ach[c.ach];
+
+// ---------- Daily: one seeded city per calendar day, same for everyone ----------
+export const DAILY_CONDS = [
+  { id: 'clear', name: 'Clear day', desc: 'An ordinary day in town.' },
+  { id: 'rush', name: 'Rush hour', desc: 'Twice the traffic on every road.', traffic: 2 },
+  { id: 'roadworks', name: 'Roadworks', desc: 'Road crews come twice as often, up to four at once.', diffOver: { crewEvery: 11, crewMax: 4 } },
+  { id: 'giants', name: 'Big rivals', desc: 'Rivals start the round already grown.', bigRivals: true },
+  { id: 'packed', name: 'Packed', desc: '34 holes share the map.', diffOver: { bots: 33 } },
+];
+export function dayKey(d = new Date()) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+export function prevDayKey(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return dayKey(new Date(y, m - 1, d - 1));
+}
+export function dailySpec(key = dayKey()) {
+  let h = 2166136261;
+  for (const ch of 'sinkhole-daily:' + key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  h >>>= 0;
+  const num = Math.floor(Date.UTC(...key.split('-').map((v, i) => i === 1 ? v - 1 : +v)) / 864e5) - 20803; // 2026-12-17 = Daily #1
+  return { key, seed: h % 1e9, map: (h >>> 3) & 1 ? 'harbour' : 'city', cond: DAILY_CONDS[(h >>> 7) % DAILY_CONDS.length], num };
+}

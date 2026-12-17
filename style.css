@@ -111,3 +111,9 @@ h2 { margin: 2px 0 8px; font-size: 28px; }
   .logo { font-size: 32px; }
   #toasts { top: 150px; width: 90vw; }
 }
+
+.daily { background: rgba(0,0,0,.35); border-radius: 14px; padding: 10px 12px; margin: 8px 0; text-align: left; font-size: 13px; color: var(--mute); line-height: 1.45; }
+.daily b { color: #fff; }
+.daily .cond { color: #ffb46b; font-weight: 700; }
+.seg.off { opacity: .35; pointer-events: none; }
+#btnCopy { margin-top: 8px; }

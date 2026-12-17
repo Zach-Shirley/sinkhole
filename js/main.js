@@ -1,7 +1,7 @@
 import { Sim, TYPES, T, ROUND_TIME, DIFFS, HALF, FIT_RATIO } from './sim.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
-import { ACH, COS, load, save, cosUnlocked } from './meta.js';
+import { ACH, COS, load, save, cosUnlocked, dailySpec, dayKey, prevDayKey } from './meta.js';
 
 const $ = (id) => document.getElementById(id);
 const S = load();
@@ -96,9 +96,13 @@ function bindSeg(id, key) {
   for (const b of $(id).children) b.addEventListener('click', () => { audio.init(); audio.click(); S[key] = b.dataset.v; save(S); setSeg(id, S[key]); refreshMenu(); });
 }
 bindSeg('segMode', 'mode'); bindSeg('segDiff', 'diff'); bindSeg('segMap', 'map');
-for (const b of $('segMap').children) b.addEventListener('click', () => attract());
+for (const b of [...$('segMap').children, ...$('segMode').children]) b.addEventListener('click', () => attract());
 $('btnPlay').addEventListener('click', () => { audio.init(); startRound(); });
 $('btnAgain').addEventListener('click', () => { audio.init(); startRound(); });
+$('btnCopy').addEventListener('click', () => {
+  const done = () => { $('btnCopy').textContent = 'Copied'; };
+  try { navigator.clipboard.writeText(round.shareText).then(done, () => { $('btnCopy').textContent = round.shareText; }); } catch (e) { $('btnCopy').textContent = round.shareText; }
+});
 $('btnRestart').addEventListener('click', () => startRound());
 $('btnResume').addEventListener('click', () => togglePause());
 $('btnPause').addEventListener('click', () => togglePause());
@@ -133,9 +137,20 @@ const fmtTime = (t) => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60
 
 function refreshMenu() {
   setSeg('segMode', S.mode); setSeg('segDiff', S.diff); setSeg('segMap', S.map);
+  const daily = S.mode === 'daily';
+  $('segMap').classList.toggle('hidden', daily); $('segDiff').classList.toggle('hidden', daily);
+  $('dailyCard').classList.toggle('hidden', !daily);
+  if (daily) {
+    const d = dailySpec(), dd = S.daily.date === d.key ? S.daily : null;
+    $('dailyCard').innerHTML = `<b>Daily #${d.num}</b> · ${d.map === 'harbour' ? 'Harbour' : 'City'} · Normal · 2:30<br>
+      <span class="cond">${d.cond.name}</span> — ${d.cond.desc}<br>
+      Same city and rivals for everyone today. ${dd ? `Today's best: <b>${fmtSize(dd.best / 2)}</b>, #${dd.rank} (${dd.tries} ${dd.tries === 1 ? 'try' : 'tries'})` : 'Not played yet today.'}
+      ${S.daily.streak > 1 && (S.daily.last === d.key || S.daily.last === prevDayKey(d.key)) ? ` · 🔥 ${S.daily.streak}-day streak` : ''}`;
+  }
   const got = ACH.filter((a) => S.ach[a.id]).length;
   $('awardCount').textContent = `${got}/${ACH.length}`;
   const b = S.best[bestKey(S.mode, S.diff, S.map)];
+  if (daily) { $('bestLine').textContent = 'A new city every day at midnight.'; return; }
   $('bestLine').textContent = b ? (S.mode === 'timed'
     ? `Best (${S.map}, ${S.diff}): ${fmtSize(b.size / 2)} · best finish #${b.rank}`
     : `Best (${S.map}, ${S.diff}): ${fmtSize(b.size / 2)} · survived ${fmtTime(b.time)}`) : 'Tip: anything smaller than your hole falls in.';
@@ -173,7 +188,7 @@ function openSheet(kind) {
       <p><b>Dash.</b> ${isTouch ? 'The DASH button' : 'Space, Shift or right-click'} gives a burst of speed for a sliver of your size.</p>
       <p><b>Road crews.</b> The city sends repair trucks after whoever is in 1st place. A truck patches the first hole it reaches and shrinks it by a fifth. Lead it over a rival and they get patched instead.</p>
       <p><b>Maps.</b> City has a downtown of skyscrapers. Harbour has an old town, a market square, warehouses, boatyards and container docks with cranes and a lighthouse on the quay.</p>
-      <p><b>Modes.</b> Round: biggest hole at the bell wins; if you're swallowed you respawn small. Endless: one life, see how big you get.</p>
+      <p><b>Modes.</b> Round: biggest hole at the bell wins; if you're swallowed you respawn small. Endless: one life, see how big you get. Daily: one 2:30 round on today's city, with the same rivals and a condition of the day (rush hour, roadworks, big rivals…) for everyone; it changes at midnight.</p>
       <p>${isTouch ? '' : 'P or Esc pauses, M mutes.'}</p></div>`;
   }
 }
@@ -206,11 +221,14 @@ function startRound() {
   $('hud').classList.remove('hidden');
   $('toasts').innerHTML = '';
   const cos = COS.find((c) => c.id === S.cos && cosUnlocked(S, c)) || COS[0];
-  sim = new Sim({ mode: S.mode, diff: S.diff, map: S.map, rim: cos.color });
+  const daily = S.mode === 'daily' ? dailySpec() : null;
+  sim = daily
+    ? new Sim({ mode: 'timed', diff: 'normal', map: daily.map, seed: daily.seed, rim: cos.color, traffic: daily.cond.traffic, diffOver: daily.cond.diffOver, bigRivals: daily.cond.bigRivals })
+    : new Sim({ mode: S.mode, diff: S.diff, map: S.map, rim: cos.color });
   round_present = new Set(sim.objects.map((o) => o.type));
   R.setSim(sim);
   R.zoom = 1;
-  round = { cos, combo: 0, lastEat: -9, bestCombo: 0, pops: [], trees: 0, carTimes: [], unlocks: [], startStats: { ...S.stats }, patched: 0, wasLeader: false, leaderT: 0, crewOnMe: false, saved: false, eatenBy: null };
+  round = { cos, combo: 0, lastEat: -9, bestCombo: 0, pops: [], trees: 0, carTimes: [], unlocks: [], startStats: { ...S.stats }, patched: 0, daily, wasLeader: false, leaderT: 0, crewOnMe: false, saved: false, eatenBy: null };
   state = 'play';
   $('btnDash').classList.toggle('hidden', !isTouch);
   $('timer').classList.toggle('low', false);
@@ -244,16 +262,27 @@ function endRound() {
   S.stats.rounds++;
   if (timed && rank === 1) { S.stats.wins++; unlock('win'); if (sim.diffKey === 'hard') unlock('winHard'); }
   if (timed && rank <= 3 && round.patched === 0) unlock('getaway');
-  const key = bestKey(sim.mode, sim.diffKey, sim.map);
-  const prev = S.best[key];
   const surv = sim.t;
   let newBest = false;
-  if (!prev || size > prev.size) { newBest = true; }
-  S.best[key] = {
-    size: Math.max(size, prev?.size || 0),
-    rank: Math.min(timed ? rank : 99, prev?.rank || 99),
-    time: Math.max(timed ? 0 : surv, prev?.time || 0),
-  };
+  if (round.daily) {
+    const d = round.daily, D = S.daily;
+    if (D.date !== d.key) { D.date = d.key; D.best = 0; D.rank = 0; D.tries = 0; }
+    D.tries++;
+    if (size > D.best) { D.best = size; newBest = true; }
+    if (!D.rank || rank < D.rank) D.rank = rank;
+    if (D.last !== d.key) { D.streak = D.last === prevDayKey(d.key) ? D.streak + 1 : 1; D.last = d.key; }
+    unlock('daily');
+    if (D.streak >= 3) unlock('streak3');
+  } else {
+    const key = bestKey(sim.mode, sim.diffKey, sim.map);
+    const prev = S.best[key];
+    if (!prev || size > prev.size) { newBest = true; }
+    S.best[key] = {
+      size: Math.max(size, prev?.size || 0),
+      rank: Math.min(timed ? rank : 99, prev?.rank || 99),
+      time: Math.max(timed ? 0 : surv, prev?.time || 0),
+    };
+  }
   S.stats.bestSize = Math.max(S.stats.bestSize, p.peak * 2);
   save(S);
   audio.bell();
@@ -263,6 +292,7 @@ function endRound() {
     $('overTitle').textContent = rank === 1 ? '🏆 Biggest at the bell!' : `Time! You finished #${rank}`;
     const top = sim.board[0];
     $('overSub').textContent = rank === 1 ? `Out of ${sim.holes.length} holes on ${sim.diffKey}.` : `${top.name} won at ${fmtSize(top.r)}.`;
+    if (round.daily) $('overSub').textContent = `Daily #${round.daily.num} · ${round.daily.cond.name} · ` + $('overSub').textContent + ` Today's best: ${fmtSize(S.daily.best / 2)}.`;
   } else {
     $('overTitle').textContent = 'Swallowed!';
     $('overSub').textContent = `${round.eatenBy || 'A bigger hole'} got you after ${fmtTime(surv)}.`;
@@ -276,6 +306,9 @@ function endRound() {
     <div><b>×${round.bestCombo}</b>best combo</div>
     <div><b>${round.patched}</b>times patched</div>`;
   $('toasts').innerHTML = '';
+  $('btnCopy').classList.toggle('hidden', !round.daily);
+  $('btnCopy').textContent = 'Copy result';
+  round.shareText = round.daily ? `Sinkhole.io Daily #${round.daily.num} (${round.daily.map === 'harbour' ? 'Harbour' : 'City'}, ${round.daily.cond.name}): ${fmtSize(size / 2)}, #${rank} of ${sim.holes.length}` : '';
   $('overUnlocks').innerHTML = round.unlocks.length ? `<div class="un">🏆 ${round.unlocks.length} new award${round.unlocks.length > 1 ? 's' : ''}: ` + round.unlocks.map((id) => {
     const a = ACH.find((x) => x.id === id), c = COS.find((x) => x.ach === id);
     return `<b>${a.name}</b>${c ? ` <span class="rim">(${c.name} rim)</span>` : ''}`;
@@ -518,7 +551,8 @@ function frame(now) {
 
 // attract mode behind the menu: a bot-only city
 function attract() {
-  sim = new Sim({ mode: 'endless', diff: 'normal', map: S.map, autopilot: 0.7 });
+  const d = S.mode === 'daily' ? dailySpec() : null;
+  sim = new Sim({ mode: 'endless', diff: 'normal', map: d ? d.map : S.map, seed: d ? d.seed : undefined, traffic: d?.cond.traffic, autopilot: 0.7 });
   R.setSim(sim);
   R.zoom = 1.6;
   round = null;
