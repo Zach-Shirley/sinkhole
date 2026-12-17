@@ -172,6 +172,27 @@ function buildTypes() {
     tint: walls(11, 6, 10, '#ffffff', 5.5, 6),
     base: merge([box(11.4, 0.5, 10.4, 0, 6, 0, '#7d858c'), box(4.5, 4.5, 0.1, 0, 0, 5.02, '#3d4349'), box(1.2, 0.2, 9, -3, 6.5, 0, '#a9c4d6'), box(1.2, 0.2, 9, 3, 6.5, 0, '#a9c4d6')]),
     tex: true, palette: ['#b9a58f', '#9fa8b0', '#a8564a', '#c2b59b'] };
+  D.silo = {
+    base: merge([
+      ...[[-3, -3], [3, -3], [-3, 3], [3, 3]].map(([x, z]) => cyl(2.8, 2.8, 18, x, 0, z, '#d9d4c8', 14)),
+      ...[[-3, -3], [3, -3], [-3, 3], [3, 3]].map(([x, z]) => { const g = new THREE.ConeGeometry(2.85, 2, 14); g.translate(x, 19, z); return colored(g, '#b8b2a5'); }),
+      box(2, 4, 2, 0, 18, 0, '#8d8a80'), box(1.2, 1.2, 14, 0, 20.5, -9, '#6b6f76')]) };
+  D.terminal = {
+    tint: walls(20, 8, 14, '#ffffff', 2.5, 4),
+    base: merge([box(21, 0.6, 15, 0, 8, 0, '#e9e4d8'), box(16, 2.5, 10, 0, 8.6, 0, '#cfd8de'), box(21, 0.3, 4, 0, 3.6, 8.8, '#e9e4d8'),
+      box(0.3, 3.6, 0.3, -10, 0, 10.6, '#555'), box(0.3, 3.6, 0.3, 10, 0, 10.6, '#555'), box(8, 1.4, 0.2, 0, 6, 7.05, '#1f4e79'), cyl(0.12, 0.12, 5, 9, 11, -5, '#666', 6)]),
+    tex: true, palette: ['#cfe3ee', '#d8e4d0'] };
+  D.ship = {
+    tint: (() => {
+      const hull = box(7, 4.2, 18, 0, 0, -2.5, '#ffffff');
+      const bow = new THREE.CylinderGeometry(3.5, 3.5, 4.2, 12, 1, false, -Math.PI / 2, Math.PI); bow.translate(0, 2.1, 6.5); bow.scale(1, 1, 1.4); bow.translate(0, 0, -2.6);
+      return merge([hull, colored(bow, '#ffffff')]);
+    })(),
+    base: merge([box(7.06, 1.2, 18.06, 0, 0, -2.5, '#8e1b26'), box(6, 5, 4.5, 0, 4.2, -9, '#f4f4f4'), box(5.2, 0.8, 0.05, 0, 7.6, -6.74, '#2c3e50'), cyl(0.8, 0.9, 3.5, 0, 9.2, -10, '#c8323c', 10),
+      box(2.4, 2.4, 5.5, -1.4, 4.2, -2.5, '#2e86c1'), box(2.4, 2.4, 5.5, 1.4, 4.2, -2.5, '#e67e22'), box(2.4, 2.4, 5.5, -1.4, 6.6, -2.5, '#27ae60'),
+      box(2.4, 2.4, 5.5, -1.4, 4.2, 3.3, '#c0392b'), box(2.4, 2.4, 5.5, 1.4, 4.2, 3.3, '#7f8c8d'), box(2.4, 2.4, 5.5, 1.4, 6.6, 3.3, '#d4ac0d'),
+      box(8.5, 0.5, 2, 0, 0, -6, '#5b5f66'), box(8.5, 0.5, 2, 0, 0, 2, '#5b5f66')]),
+    palette: ['#1f2f45', '#264d3a', '#3b3f46', '#203a5c'] };
   return D;
 }
 
@@ -430,7 +451,7 @@ export class Renderer {
       for (let k = 0; k < 40; k++) { const x = -O + Math.random() * 2 * O, z = HALF + 12 + Math.random() * 200; Q(x, z, x + 6 + Math.random() * 10, z + 0.4, '#4a8fb0'); }
     }
     const kindCol = { residential: '#86b45e', commercial: '#b5aea2', downtown: '#c8c1b4', park: '#74ab52', parking: '#5a5e65',
-      docks: '#a19e96', warehouse: '#97938b', boatyard: '#9aa0a3', market: '#cdb99a' };
+      docks: '#a19e96', drydock: '#6d777d', terminal: '#c9c3b8', warehouse: '#97938b', boatyard: '#9aa0a3', market: '#cdb99a' };
     for (const b of sim.blocks) {
       Q(b.x0, b.z0, b.x0 + BLOCK, b.z0 + BLOCK, '#bdb7ac');
       Q(b.x0 + 0.25, b.z0 + 0.25, b.x0 + BLOCK - 0.25, b.z0 + BLOCK - 0.25, '#c9c3b8');

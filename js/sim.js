@@ -46,12 +46,15 @@ export const TYPES = [
   { key: 'lighthouse', w: 4.5, d: 4.5, h: 18, label: 'lighthouse' },
   { key: 'crane', w: 8, d: 6, h: 24, label: 'dock crane' },
   { key: 'warehouse', w: 11, d: 10, h: 7, label: 'warehouse' },
+  { key: 'silo', w: 12, d: 12, h: 22, label: 'grain silo', vm: 1.6 },
+  { key: 'terminal', w: 20, d: 14, h: 10, label: 'ferry terminal', vm: 2.2 },
+  { key: 'ship', w: 7, d: 23, h: 9, label: 'cargo ship', vm: 2.8 },
 ];
 export const T = {};
 TYPES.forEach((t, i) => {
   t.id = i; T[t.key] = i;
   t.fit = 0.5 * Math.hypot(t.w, t.d);
-  t.val = Math.max(0.28, 0.3 * Math.pow(t.w * t.d, 0.85) * Math.pow(1 + t.h / 8, 0.4));
+  t.val = Math.max(0.28, 0.3 * Math.pow(t.w * t.d, 0.85) * Math.pow(1 + t.h / 8, 0.4)) * (t.vm || 1);
 });
 
 export const FIT_RATIO = 0.95; // object fits if fit < r * FIT_RATIO
@@ -167,7 +170,9 @@ export class Sim {
       if (this.map === 'harbour') {
         // old town in the north, warehouses and boatyards, then the docks along the south quay
         const r = R();
-        if (j >= 6) kind = 'docks';
+        if (j === 7 && i % 2 === 1) kind = 'drydock';
+        else if (j === 6 && i === 4) kind = 'terminal';
+        else if (j >= 6) kind = 'docks';
         else if (j === 5) kind = r < 0.55 ? 'warehouse' : 'boatyard';
         else if (j >= 3 && i >= 3 && i <= 4) kind = 'market';
         else kind = r < 0.14 ? 'park' : r < 0.6 ? 'residential' : 'commercial';
@@ -212,8 +217,12 @@ export class Sim {
         }
         if (b.j === 7 && b.i === 0) P(T.lighthouse, ix + L / 2, iz + 20, 0);
         else if (R() < 0.75) P(T.crane, ix + L / 2 + (R() - 0.5) * 8, iz + 20.5, 0);
+      } else if (b.kind === 'drydock') {
+        P(T.ship, ix + L / 2, iz + L / 2, Math.PI / 2 * (R() < 0.5 ? 1 : -1));
+      } else if (b.kind === 'terminal') {
+        P(T.terminal, ix + L / 2, iz + 9, 0);
       } else if (b.kind === 'warehouse') {
-        P(T.warehouse, ix + 6, iz + L / 2, 0); P(T.warehouse, ix + L - 6, iz + L / 2, 0);
+        P(R() < 0.3 ? T.silo : T.warehouse, ix + 6, iz + L / 2, 0); P(T.warehouse, ix + L - 6, iz + L / 2, 0);
       } else if (b.kind === 'boatyard') {
         for (let row = 0; row < 3; row++) for (let k = 0; k < 5; k++) {
           if (R() < 0.75) P(T.boat, ix + 2.5 + k * 5, iz + 4 + row * 8.5, R() < 0.5 ? 0 : Math.PI);
@@ -308,6 +317,8 @@ export class Sim {
       else if (b.kind === 'parking') { rnd(4, T.person); rnd(4, T.cone); }
       else if (b.kind === 'docks') { rnd(10, T.crate); rnd(8, T.barrel); rnd(2, T.forklift, 2); rnd(4, T.person); rnd(3, T.cone); }
       else if (b.kind === 'warehouse') { rnd(12, T.crate); rnd(6, T.barrel); rnd(3, T.forklift, 2); rnd(3, T.person); rnd(2, T.van, 3); }
+      else if (b.kind === 'drydock') { rnd(6, T.crate); rnd(6, T.barrel); rnd(5, T.person); rnd(2, T.forklift, 2); }
+      else if (b.kind === 'terminal') { rnd(14, T.person); rnd(3, T.bench); rnd(2, T.bin); rnd(2, T.kiosk, 2); rnd(3, T.car, 2); }
       else if (b.kind === 'boatyard') { rnd(6, T.barrel); rnd(4, T.crate); rnd(4, T.person); rnd(1, T.forklift, 2); }
       else if (b.kind === 'market') { rnd(16, T.person); rnd(6, T.crate); rnd(4, T.barrel); rnd(4, T.bench); rnd(3, T.bin); rnd(2, T.tree, 1.3); }
     }

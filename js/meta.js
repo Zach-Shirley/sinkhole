@@ -24,6 +24,7 @@ export const ACH = [
   { id: 'thousand', name: 'Grand Appetite', desc: 'Swallow 1,000 things in total.' },
   { id: 'crane', name: 'Heavy Lifting', desc: 'Swallow a dock crane in the Harbour.' },
   { id: 'lighthouse', name: 'Lights Out', desc: 'Swallow the Harbour lighthouse.' },
+  { id: 'ship', name: 'Abandon Ship', desc: 'Swallow a cargo ship in the Harbour dry docks.' },
   { id: 'combo50', name: 'Chain Reaction', desc: 'Chain 50 swallows, each within 1.2 s of the last.' },
 ];
 
@@ -41,6 +42,7 @@ export const COS = [
   { id: 'ice', name: 'Ice', color: '#a8e8ff', glow: true, ach: 'endless5' },
   { id: 'seaglass', name: 'Sea Glass', color: '#3fd9c0', glow: true, ach: 'crane' },
   { id: 'beacon', name: 'Beacon', color: '#ffe08a', glow: true, pulse: true, ach: 'lighthouse' },
+  { id: 'deepsea', name: 'Deep Sea', color: '#1e6bff', glow: true, pulse: true, ach: 'ship' },
   { id: 'candy', name: 'Candy', color: '#ff5fd2', glow: true, ach: 'combo50' },
   { id: 'ghost', name: 'Ghost', color: '#ffffff', glow: true, pulse: true, ach: 'thousand' },
   { id: 'rainbow', name: 'Rainbow', color: '#ffffff', glow: true, rainbow: true, ach: 'winHard' },

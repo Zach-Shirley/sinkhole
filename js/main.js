@@ -123,7 +123,7 @@ $('btnMute').textContent = S.muted ? '🔇' : '🔊';
 $('btnMuteMenu').textContent = 'Sound: ' + (S.muted ? 'off' : 'on');
 
 // size thresholds for the 'next thing you can swallow' hint
-const TIERS = ['bench', 'tree', 'forklift', 'car', 'van', 'lighthouse', 'container', 'fountain', 'boat', 'crane', 'bus', 'house', 'shop', 'apt', 'warehouse', 'office', 'tower']
+const TIERS = ['bench', 'tree', 'forklift', 'car', 'van', 'lighthouse', 'container', 'fountain', 'boat', 'crane', 'bus', 'house', 'shop', 'apt', 'warehouse', 'office', 'silo', 'tower', 'ship', 'terminal']
   .filter((k) => T[k] !== undefined)
   .map((k) => { const t = TYPES[T[k]]; return { id: t.id, label: t.label, r: t.fit / FIT_RATIO + 0.02 }; }).sort((a, b) => a.r - b.r);
 // city keeps the original keys so old saves' bests still show
@@ -303,6 +303,7 @@ function handleEvents() {
       if (t.key === 'tower') unlock('tower');
       if (t.key === 'crane') unlock('crane');
       if (t.key === 'lighthouse') unlock('lighthouse');
+      if (t.key === 'ship') unlock('ship');
       if (t.key === 'tree' && ++round.trees >= 25) unlock('trees');
       if (S.stats.eaten >= 1000) unlock('thousand');
       if (e.obj.fit > 4) { audio.crunch(); R.shake = Math.min(1.2, R.shake + e.obj.fit * 0.06); }
