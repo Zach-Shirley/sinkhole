@@ -1,4 +1,4 @@
-import { Sim, TYPES, T, ROUND_TIME, DIFFS } from './sim.js';
+import { Sim, TYPES, T, ROUND_TIME, DIFFS, HALF } from './sim.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
 import { ACH, COS, load, save, cosUnlocked } from './meta.js';
@@ -201,7 +201,7 @@ function startRound() {
   sim = new Sim({ mode: S.mode, diff: S.diff, rim: cos.color });
   R.setSim(sim);
   R.zoom = 1;
-  round = { cos, trees: 0, carTimes: [], unlocks: [], startStats: { ...S.stats }, patched: 0, wasLeader: false, leaderT: 0, crewOnMe: false, saved: false, eatenBy: null };
+  round = { cos, combo: 0, lastEat: -9, bestCombo: 0, pops: [], trees: 0, carTimes: [], unlocks: [], startStats: { ...S.stats }, patched: 0, wasLeader: false, leaderT: 0, crewOnMe: false, saved: false, eatenBy: null };
   state = 'play';
   $('btnDash').classList.toggle('hidden', !isTouch);
   $('timer').classList.toggle('low', false);
@@ -263,7 +263,9 @@ function endRound() {
     <div><b>${fmtSize(size / 2)}</b>${timed ? 'final size' : 'peak size'}${newBest ? ' · best!' : ''}</div>
     <div><b>${eaten}</b>things swallowed</div>
     <div><b>${rivals}</b>rivals swallowed</div>
-    <div><b>${timed ? '#' + rank : fmtTime(surv)}</b>${timed ? 'final rank' : 'survived'}</div>`;
+    <div><b>${timed ? '#' + rank : fmtTime(surv)}</b>${timed ? 'final rank' : 'survived'}</div>
+    <div><b>×${round.bestCombo}</b>best combo</div>
+    <div><b>${round.patched}</b>times patched</div>`;
   $('toasts').innerHTML = '';
   $('overUnlocks').innerHTML = round.unlocks.length ? `<div class="un">🏆 ${round.unlocks.length} new award${round.unlocks.length > 1 ? 's' : ''}: ` + round.unlocks.map((id) => {
     const a = ACH.find((x) => x.id === id), c = COS.find((x) => x.ach === id);
@@ -293,6 +295,13 @@ function handleEvents() {
       if (t.key === 'tree' && ++round.trees >= 25) unlock('trees');
       if (S.stats.eaten >= 1000) unlock('thousand');
       if (e.obj.fit > 4) { audio.crunch(); R.shake = Math.min(1.2, R.shake + e.obj.fit * 0.06); }
+      // combo: swallows less than 1.2 s apart
+      round.combo = sim.t - round.lastEat < 1.2 ? round.combo + 1 : 1;
+      round.lastEat = sim.t;
+      round.bestCombo = Math.max(round.bestCombo, round.combo);
+      if (round.combo >= 50) unlock('combo50');
+      if (e.obj.fit > 2.2) pop(t.label.toUpperCase() + '!', e.obj.fit > 5 ? '#ffd166' : '#ffffff', 1 + Math.min(1, e.obj.fit / 10));
+      else if (round.combo > 0 && round.combo % 10 === 0) pop(`COMBO ×${round.combo}`, '#ff8a95', 1.1);
     } else if (e.k === 'holeEat') {
       if (e.hole === p) {
         S.stats.rivals++; audio.holeEat(); R.shake = Math.min(1.2, R.shake + 0.5);
@@ -357,10 +366,61 @@ function updateHud(dt) {
 
 // labels + crew arrows on the 2D layer
 const lp = { x: 0, y: 0, z: 0 };
+function pop(text, color, scale = 1) {
+  if (!round) return;
+  round.pops.push({ text, color, scale, t: 0, dx: (Math.random() - 0.5) * 40 });
+  if (round.pops.length > 5) round.pops.shift();
+}
+
+function drawMinimap(w, h) {
+  const size = w < 520 ? 92 : 128, pad = 10;
+  const x0 = pad, y0 = h - size - pad - (w < 520 ? 70 : 0);
+  ctx2.save();
+  ctx2.globalAlpha = 0.85;
+  ctx2.fillStyle = 'rgba(22,10,14,0.7)'; ctx2.strokeStyle = 'rgba(255,120,130,0.3)'; ctx2.lineWidth = 1;
+  ctx2.beginPath(); ctx2.roundRect(x0, y0, size, size, 12); ctx2.fill(); ctx2.stroke();
+  const m = (v) => (v + HALF) / (2 * HALF) * (size - 12) + 6;
+  const p = sim.player;
+  for (const ho of sim.holes) {
+    if (!ho.alive || ho === p) continue;
+    const rr = Math.max(1.6, ho.r / (2 * HALF) * size * 1.6);
+    ctx2.fillStyle = ho.r > p.r * 1.15 ? '#ff6b6b' : p.r > ho.r * 1.15 ? '#9be38a' : '#e8e0d0';
+    if (sim.leader === ho) ctx2.fillStyle = '#ffd166';
+    ctx2.beginPath(); ctx2.arc(x0 + m(ho.x), y0 + m(ho.z), rr, 0, 6.283); ctx2.fill();
+  }
+  ctx2.fillStyle = '#ff9f43';
+  for (const c of sim.crews) ctx2.fillRect(x0 + m(c.x) - 2.5, y0 + m(c.z) - 2.5, 5, 5);
+  if (p.alive) {
+    ctx2.strokeStyle = '#fff'; ctx2.lineWidth = 2; ctx2.fillStyle = '#d63a46';
+    ctx2.beginPath(); ctx2.arc(x0 + m(p.x), y0 + m(p.z), Math.max(3, p.r / (2 * HALF) * size * 1.6), 0, 6.283); ctx2.fill(); ctx2.stroke();
+  }
+  ctx2.restore();
+}
+
+function drawPops(dt) {
+  const p = sim.player;
+  if (!p.alive) { round.pops.length = 0; return; }
+  R.project(p.x, 0, p.z, lp);
+  round.pops = round.pops.filter((q) => (q.t += dt) < 1.1);
+  round.pops.forEach((q, i) => {
+    const k = q.t / 1.1;
+    ctx2.globalAlpha = 1 - k * k;
+    ctx2.font = `900 ${Math.round(20 * q.scale * (1 + 0.25 * Math.max(0, 1 - q.t * 6)))}px system-ui, sans-serif`;
+    const y = lp.y - 40 - k * 50 - i * 4;
+    ctx2.lineWidth = 4; ctx2.strokeStyle = 'rgba(10,4,6,0.8)';
+    ctx2.strokeText(q.text, lp.x + q.dx, y); ctx2.fillStyle = q.color; ctx2.fillText(q.text, lp.x + q.dx, y);
+  });
+  ctx2.globalAlpha = 1;
+}
+
+let lastLabelT = performance.now();
 function drawLabels() {
+  const nowT = performance.now(), ldt = Math.min(0.1, (nowT - lastLabelT) / 1000); lastLabelT = nowT;
   const w = innerWidth, h = innerHeight;
   ctx2.clearRect(0, 0, w, h);
-  if (state !== 'play' && state !== 'pause') return;
+  const show = state === 'play' || state === 'pause';
+  if (h2.style.visibility !== (show ? 'visible' : 'hidden')) h2.style.visibility = show ? 'visible' : 'hidden';
+  if (!show) return;
   ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
   const p = sim.player;
   for (const ho of sim.holes) {
@@ -393,6 +453,8 @@ function drawLabels() {
     ctx2.restore();
     ctx2.font = '16px system-ui'; ctx2.fillText('🚧', ex - Math.cos(a) * 22, ey - Math.sin(a) * 22);
   }
+  drawMinimap(w, h);
+  if (round) drawPops(state === 'play' ? ldt : 0);
   // joystick
   if (joy && state === 'play') {
     ctx2.strokeStyle = 'rgba(255,255,255,0.35)'; ctx2.lineWidth = 3;
