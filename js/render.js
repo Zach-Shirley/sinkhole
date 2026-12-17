@@ -75,27 +75,25 @@ function windowTexture() {
 // Each type: { tint: geometry tinted per instance (optional), base: geometry with fixed colors, tex: use window map on tint, palette }
 function buildTypes() {
   const D = {};
-  D.cone = { base: merge([box(0.45, 0.06, 0.45, 0, 0, 0, '#333'), cyl(0.02, 0.2, 0.7, 0, 0.05, 0, '#ff6a1a', 8), cyl(0.12, 0.15, 0.12, 0, 0.3, 0, '#f4f4f4', 8)]) };
-  D.hydrant = { base: merge([cyl(0.16, 0.18, 0.65, 0, 0, 0, '#d2242b'), ball(0.15, 0, 0.68, 0, '#d2242b'), box(0.45, 0.1, 0.1, 0, 0.4, 0, '#b71e24')]) };
+  D.cone = { base: merge([box(0.45, 0.06, 0.45, 0, 0, 0, '#333'), cyl(0.02, 0.2, 0.7, 0, 0.05, 0, '#ff6a1a', 6), cyl(0.12, 0.15, 0.12, 0, 0.3, 0, '#f4f4f4', 6)]) };
+  D.hydrant = { base: merge([cyl(0.16, 0.18, 0.65, 0, 0, 0, '#d2242b', 6), cyl(0.15, 0.17, 0.15, 0, 0.65, 0, '#d2242b', 6), box(0.45, 0.1, 0.1, 0, 0.4, 0, '#b71e24')]) };
   D.person = {
     tint: merge([box(0.5, 0.65, 0.32, 0, 0.75, 0, '#ffffff')]),
-    base: merge([box(0.2, 0.75, 0.25, -0.12, 0, 0, '#2f3a4e'), box(0.2, 0.75, 0.25, 0.12, 0, 0, '#2f3a4e'), ball(0.2, 0, 1.58, 0, '#e8b48a', 1)]),
+    base: merge([box(0.2, 0.75, 0.25, -0.12, 0, 0, '#2f3a4e'), box(0.2, 0.75, 0.25, 0.12, 0, 0, '#2f3a4e'), box(0.3, 0.32, 0.3, 0, 1.42, 0, '#e8b48a')]),
     palette: ['#e5484d', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#f8fafc', '#14b8a6', '#ec4899', '#facc15'],
   };
-  D.bin = { base: merge([cyl(0.28, 0.24, 0.9, 0, 0, 0, '#3f6b4a', 10), cyl(0.31, 0.31, 0.1, 0, 0.9, 0, '#2b4a33', 10)]) };
-  D.lamp = { base: merge([cyl(0.08, 0.12, 4.8, 0, 0, 0, '#3a3f46', 6), box(0.9, 0.12, 0.25, 0.35, 4.75, 0, '#3a3f46'), box(0.4, 0.08, 0.2, 0.65, 4.68, 0, '#fff3c4')]) };
+  D.bin = { base: merge([cyl(0.28, 0.24, 0.9, 0, 0, 0, '#3f6b4a', 7), cyl(0.31, 0.31, 0.1, 0, 0.9, 0, '#2b4a33', 7)]) };
+  D.lamp = { base: merge([box(0.16, 4.8, 0.16, 0, 0, 0, '#3a3f46'), box(0.9, 0.12, 0.25, 0.35, 4.75, 0, '#3a3f46'), box(0.4, 0.08, 0.2, 0.65, 4.68, 0, '#fff3c4')]) };
   D.bush = { tint: merge([ball(0.62, 0, 0.55, 0, '#ffffff', 0), ball(0.4, 0.35, 0.45, 0.2, '#ffffff', 0)]), palette: ['#4f8f3a', '#5c9c44', '#467f34'] };
   D.bench = { base: merge([box(1.8, 0.1, 0.5, 0, 0.42, 0, '#9a6a3c'), box(1.8, 0.4, 0.08, 0, 0.5, -0.24, '#9a6a3c'), box(0.08, 0.42, 0.45, -0.75, 0, 0, '#2b2b2b'), box(0.08, 0.42, 0.45, 0.75, 0, 0, '#2b2b2b')]) };
   D.tree = {
-    tint: merge([ball(1.25, 0, 3.4, 0, '#ffffff', 1), ball(0.85, 0.5, 4.3, -0.2, '#ffffff', 0)]),
+    tint: merge([ball(1.3, 0, 3.4, 0, '#ffffff', 0), ball(0.85, 0.5, 4.3, -0.2, '#ffffff', 0)]),
     base: merge([cyl(0.18, 0.26, 2.6, 0, 0, 0, '#6b4a2f', 6)]),
     palette: ['#3f8a3a', '#4c9a3f', '#5ba448', '#3a7d4a', '#6aa83a'],
   };
   D.kiosk = { tint: merge([box(2.4, 2.2, 2.4, 0, 0, 0, '#ffffff')]), base: merge([box(2.8, 0.25, 2.8, 0, 2.2, 0, '#e9e4d8'), box(1.6, 0.9, 0.05, 0, 1.0, 1.21, '#2c3e50')]), palette: ['#e5484d', '#f59e0b', '#3b82f6', '#14b8a6'] };
-  const carBase = [box(1.7, 0.55, 2.1, 0, 0.9, -0.15, '#2a3442'), cyl(0.33, 0.33, 0.3, 0.8, 0.0, 1.35, '#1d1d1d', 8), cyl(0.33, 0.33, 0.3, -0.8, 0, 1.35, '#1d1d1d', 8), cyl(0.33, 0.33, 0.3, 0.8, 0, -1.35, '#1d1d1d', 8), cyl(0.33, 0.33, 0.3, -0.8, 0, -1.35, '#1d1d1d', 8)];
-  carBase.slice(1).forEach((g) => { g.rotateZ(Math.PI / 2); });
   // re-center wheels after rotation
-  const wheel = (x, z) => { const g = new THREE.CylinderGeometry(0.33, 0.33, 0.28, 8); g.rotateZ(Math.PI / 2); g.translate(x, 0.33, z); return colored(g, '#1d1d1d'); };
+  const wheel = (x, z) => box(0.28, 0.62, 0.62, x, 0.02, z, '#1d1d1d');
   D.car = {
     tint: merge([box(1.9, 0.6, 4.2, 0, 0.3, 0, '#ffffff'), box(1.65, 0.12, 2.0, 0, 1.43, -0.15, '#ffffff')]),
     base: merge([box(1.7, 0.53, 2.05, 0, 0.9, -0.15, '#26313f'), wheel(0.86, 1.35), wheel(-0.86, 1.35), wheel(0.86, -1.35), wheel(-0.86, -1.35), box(1.5, 0.12, 0.05, 0, 0.5, 2.1, '#fff6cc')]),
@@ -149,7 +147,8 @@ export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
-    this.pr = Math.min(window.devicePixelRatio || 1, 2);
+    this.prMax = Math.min(window.devicePixelRatio || 1, 2);
+    this.pr = Math.min(this.prMax, 1.5);
     this.renderer.setPixelRatio(this.pr);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
@@ -175,6 +174,17 @@ export class Renderer {
     this.buildHoleMeshes();
     this.buildCrewMeshes();
     this.shake = 0;
+  }
+
+  // called from the loop with a smoothed frame time; steps resolution down (or back up) to hold ~60 fps
+  adapt(avgMs) {
+    const now = performance.now();
+    if (this._adaptT && now - this._adaptT < 2500) return;
+    let pr = this.pr;
+    if (avgMs > 21 && pr > 0.75) pr = Math.max(0.75, pr - 0.25);
+    else if (avgMs < 15 && pr < Math.min(this.prMax, 1.5)) pr = Math.min(this.prMax, pr + 0.25);
+    this._adaptT = now;
+    if (pr !== this.pr) { this.pr = pr; this.renderer.setPixelRatio(pr); this.renderer.setSize(this.w, this.h, false); }
   }
 
   resize(w, h) {

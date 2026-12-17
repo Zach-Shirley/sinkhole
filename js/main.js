@@ -406,9 +406,10 @@ function drawLabels() {
 // ---------- loop ----------
 let last = performance.now(), acc = 0, time = 0;
 const STEP = 1 / 60;
-const perf = { frames: 0, sum: 0, worst: 0, list: [] };
+const perf = { frames: 0, sum: 0, worst: 0, list: [], js: [] };
 function frame(now) {
   requestAnimationFrame(frame);
+  const j0 = performance.now();
   let dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   time += dt;
@@ -430,12 +431,13 @@ function frame(now) {
     if (sim.over) { endRound(); }
   }
   if (sim) {
-    const t0 = performance.now();
     R.render(state === 'play' ? dt : 0, sim, round ? round.cos : null, time);
-    const ft = performance.now() - t0;
     perf.frames++; perf.sum += dt; perf.list.push(dt * 1000); if (perf.list.length > 300) perf.list.shift();
+    perf.avg = perf.avg ? perf.avg * 0.95 + dt * 50 : dt * 1000;
+    if (state === 'play' && !document.hidden && perf.list.length > 60) R.adapt(perf.avg);
   }
   drawLabels();
+  perf.js.push(performance.now() - j0); if (perf.js.length > 300) perf.js.shift();
 }
 
 // attract mode behind the menu: a bot-only city
@@ -457,5 +459,6 @@ requestAnimationFrame(frame);
 // test hook
 window.__sink = {
   get sim() { return sim; }, get state() { return state; }, R, S, startRound, toMenu, input,
-  perf, fps() { const l = perf.list; return l.length ? 1000 / (l.reduce((a, b) => a + b, 0) / l.length) : 0; },
+  perf, jsMs() { const l = [...perf.js].sort((a, b) => a - b); return { p50: l[l.length >> 1], p95: l[Math.floor(l.length * 0.95)] }; },
+  fps() { const l = perf.list; return l.length ? 1000 / (l.reduce((a, b) => a + b, 0) / l.length) : 0; },
 };
