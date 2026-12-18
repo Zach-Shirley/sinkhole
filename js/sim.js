@@ -94,8 +94,8 @@ const BOT_NAMES = ['Crater Kid', 'Gulpzilla', 'Pothole Pete', 'Deep Dish', 'Big 
 const BOT_RIMS = ['#8d99a6', '#a88a6a', '#7f9c7a', '#9b7fa0', '#6f8fb0', '#b07a6f', '#a3a06a', '#6fa3a0', '#b08fa0', '#7a7f9c'];
 
 export const DIFFS = {
-  easy: { bots: 18, skill: [0.2, 0.55], aggr: 0.25, crewEvery: 30, crewMax: 1, crewSpeed: 11 },
-  normal: { bots: 26, skill: [0.35, 0.8], aggr: 0.45, crewEvery: 22, crewMax: 2, crewSpeed: 12.5 },
+  easy: { bots: 16, skill: [0.15, 0.5], aggr: 0.25, crewEvery: 30, crewMax: 1, crewSpeed: 11 },
+  normal: { bots: 20, skill: [0.3, 0.7], aggr: 0.45, crewEvery: 22, crewMax: 2, crewSpeed: 12.5 },
   hard: { bots: 36, skill: [0.5, 0.95], aggr: 0.48, crewEvery: 15, crewMax: 3, crewSpeed: 14 },
 };
 // per-map tuning: Harbour Normal ran a little harder than City Normal (Endless bot-player medians ~165 s vs ~200 s, 120 seeds each)
@@ -727,6 +727,9 @@ export class Sim {
     }
     // grace period: nobody goes hole-hunting in the first 15 s, so a new player can find their feet
     // skill also means seizing a good chance: a sharp hole hunts more often
+    // in Rush a sharp hole won't break a live chain to chase, unless the catch is right beside it
+    const live = this.rush && this.t - (h.chainT ?? -9) < RUSH_GAP && (h.chain || 0) >= 3;
+    if (prey && live && s > 0.6 && Math.hypot(prey.x - h.x, prey.z - h.z) > h.r + 3) prey = null;
     if (prey && !away && this.t >= GRACE && this.rand() < h.aggr + 0.3 * s * s - 0.05) {
       h.goal = 'chase'; h.prey = prey;
       const d = Math.hypot(prey.x - h.x, prey.z - h.z);
