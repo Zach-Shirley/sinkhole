@@ -355,6 +355,17 @@ function buildTypes() {
     base.push(box(4, 3, 4, 0, 20, -12, '#d9d4c8'), box(4.4, 0.4, 4.4, 0, 23, -12, '#3a3f46'), box(0.1, 2.5, 0.1, 0, 23.4, -12, '#333'), box(1.2, 0.7, 0.05, 0.6, 25.2, -12, '#2563eb'));
     return { tint: merge(tint), base: merge(base), palette: ['#f4f4f4', '#e9f2fb'] };
   })();
+  // Ski Town wears snow: shared town types get a snow cap on the roof (looks only; sizes are unchanged)
+  const SNOW = '#f7fbff';
+  const cap = (w, d, y, t = 0.3) => box(w, t, d, 0, y, 0, SNOW);
+  const caps = {
+    shop: [cap(10.1, 9.1, 5.0)], apt: [cap(10.1, 10.1, 15.5)], office: [cap(11.6, 11.6, 28.6)], tower: [cap(11.2, 11.2, 44.5)],
+    kiosk: [cap(2.7, 2.7, 2.45)], car: [cap(1.55, 1.9, 1.55, 0.18)], van: [cap(1.95, 4.6, 2.25, 0.2)], bus: [cap(2.3, 9.6, 3.3, 0.22)],
+    fountain: [cyl(2.2, 2.2, 0.12, 0, 0.6, 0, SNOW, 20)], bench: [box(1.7, 0.1, 0.45, 0, 0.52, 0, SNOW)],
+    house: [(() => { const g = new THREE.ConeGeometry(3.2, 1.5, 4, 1); g.rotateY(Math.PI / 4); g.translate(0, 4 + 1.85, 0); return colored(g, SNOW); })()],
+  };
+  for (const k in caps) D['ski_' + k] = { ...D[k], base: merge([...(D[k].base ? [D[k].base] : []), ...caps[k]]) };
+  D.ski_tree = { ...D.tree, base: merge([D.tree.base, ball(0.9, 0.1, 4.0, 0, SNOW, 0), ball(0.55, 0.5, 4.8, -0.2, SNOW, 0)]) };
   return D;
 }
 
@@ -609,7 +620,7 @@ export class Renderer {
     const col = new THREE.Color();
     TYPES.forEach((t, ti) => {
       const list = byType[ti];
-      const def = this.defs[t.key];
+      const def = (sim.map === 'ski' && this.defs['ski_' + t.key]) || this.defs[t.key];
       const parts = [];
       if (!list.length) { this.meshes.push(parts); return; }
       const keep = new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1);
@@ -661,7 +672,7 @@ export class Renderer {
     Q(-HALF, -HALF, HALF, HALF, '#50545b');
     if (sim.map === 'fair') Q(-HALF - 3, -HALF - 3, HALF + 3, HALF + 3, '#d8c7a4');
     const ski = sim.map === 'ski';
-    if (ski) { Q(-O, -O, O, O, '#e8eef3'); Q(-HALF - 3, -HALF - 3, HALF + 3, HALF + 3, '#dfe6ec'); Q(-HALF, -HALF, HALF, HALF, '#5d6268'); }
+    if (ski) { Q(-O, -O, O, O, '#f4f7fa'); Q(-HALF - 3, -HALF - 3, HALF + 3, HALF + 3, '#e8eef3'); Q(-HALF, -HALF, HALF, HALF, '#5d6268'); }
     const air = sim.map === 'airport';
     if (sim.map === 'harbour') {
       // the sea along the south edge, with a stone quay
@@ -673,16 +684,16 @@ export class Renderer {
       docks: '#a19e96', drydock: '#6d777d', terminal: '#c9c3b8', warehouse: '#97938b', boatyard: '#9aa0a3', market: '#cdb99a',
       castle: '#cfd9c0', plaza: '#e3d2b0', ferris: '#cbbfa8', coaster: '#9fbf7a', carousel: '#e3c9b0', droptower: '#c9bfae', midway: '#e0c8a0', picnic: '#79b058', resort: '#b9c7a8',
       runway: '#3d4146', gate: '#8a8e93', apron: '#8a8e93', aterm: '#c9c3b8', hangar: '#8f9296', atc: '#86b45e', heliport: '#6d7c6a', hotel: '#b9c7a8', cargo: '#97938b',
-      piste: '#f1f5f9', skijump: '#eef3f8', lodge: '#e4e9ee', liftbase: '#e4e9ee', chalets: '#e9eef2', village: '#d9dde1', rink: '#e9eef2', forest: '#e3eaee' };
+      piste: '#fbfdff', skijump: '#fbfdff', lodge: '#eef2f6', liftbase: '#eef2f6', chalets: '#f3f6f9', village: '#e6ebf0', rink: '#f3f6f9', forest: '#f1f5f8' };
     for (const b of sim.blocks) {
-      Q(b.x0, b.z0, b.x0 + BLOCK, b.z0 + BLOCK, ski ? '#cfd6dc' : '#bdb7ac');
-      Q(b.x0 + 0.25, b.z0 + 0.25, b.x0 + BLOCK - 0.25, b.z0 + BLOCK - 0.25, ski ? '#dde3e8' : '#c9c3b8');
+      Q(b.x0 - (ski ? 0.7 : 0), b.z0 - (ski ? 0.7 : 0), b.x0 + BLOCK + (ski ? 0.7 : 0), b.z0 + BLOCK + (ski ? 0.7 : 0), ski ? '#f7fafc' : '#bdb7ac');
+      Q(b.x0 + 0.25, b.z0 + 0.25, b.x0 + BLOCK - 0.25, b.z0 + BLOCK - 0.25, ski ? '#e3e9ee' : '#c9c3b8');
       const ix = b.x0 + SW, iz = b.z0 + SW, L = BLOCK - 2 * SW;
-      Q(ix, iz, ix + L, iz + L, kindCol[b.kind]);
+      Q(ix, iz, ix + L, iz + L, ski && (b.kind === 'hotel' || b.kind === 'park') ? '#eef2f6' : kindCol[b.kind]);
       if (b.kind === 'piste' || b.kind === 'skijump') {
         // open snow right to the kerb, with groomed corduroy lines and a few ski tracks
         Q(b.x0, b.z0, b.x0 + BLOCK, b.z0 + BLOCK, kindCol[b.kind]);
-        for (let k = 1; k < 10; k++) Q(b.x0, b.z0 + k * 3 - 0.05, b.x0 + BLOCK, b.z0 + k * 3 + 0.05, '#e3e9ef');
+        for (let k = 1; k < 10; k++) Q(b.x0, b.z0 + k * 3 - 0.08, b.x0 + BLOCK, b.z0 + k * 3 + 0.08, '#cfdbe6');
       } else if (b.kind === 'rink') {
         Q(ix + 2, iz + 2, ix + L - 2, iz + L - 2, '#9fc9e0'); Q(ix + 2.6, iz + 2.6, ix + L - 2.6, iz + L - 2.6, '#c9e6f2');
         Q(ix + L / 2 - 0.1, iz + 2.6, ix + L / 2 + 0.1, iz + L - 2.6, '#e5484d');
