@@ -112,7 +112,8 @@ export const DIFFS = {
 };
 // per-map tuning: Harbour Normal ran a little harder than City Normal (Endless bot-player medians ~165 s vs ~200 s, 120 seeds each)
 export const MAPS = ['city', 'harbour', 'fair', 'airport', 'ski'];
-export const MAP_TUNE = { harbour: { normal: { aggr: 0.42 } } };
+// Ski Town Normal ran harder for a top player (0.95 autopilot won 21% of Rounds v City 31%); a 0.62 skill cap in Round (and Teams, Daily) brings it to ~31%; Rush and Endless keep the full field
+export const MAP_TUNE = { harbour: { normal: { aggr: 0.42 } }, ski: { normal: { roundSkill: [0.3, 0.62] } } };
 export const ROUND_TIME = 150;
 // Teams mode: three sides; teammates can't swallow each other, every bite banks points for the side
 // sides of 5 / 6 / 8: small enough that one player moves the team score
@@ -136,6 +137,7 @@ export class Sim {
     this.map = MAPS.includes(opts.map) ? opts.map : 'city';
     this.diffKey = opts.diff || 'normal';
     this.diff = { ...DIFFS[this.diffKey], ...(MAP_TUNE[this.map]?.[this.diffKey] || {}), ...(opts.diffOver || {}) };
+    if (this.diff.roundSkill && this.mode === 'timed' && !opts.rush && !opts.diffOver?.skill) this.diff.skill = this.diff.roundSkill;
     this.traffic = opts.traffic || 1;
     this.seed = opts.seed ?? ((Math.random() * 1e9) | 0);
     this.rand = makeRng(this.seed);
