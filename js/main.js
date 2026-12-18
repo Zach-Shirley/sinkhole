@@ -128,12 +128,12 @@ $('btnMute').textContent = S.muted || forceMute ? '🔇' : '🔊';
 $('btnMuteMenu').textContent = 'Sound: ' + (S.muted ? 'off' : 'on') + (forceMute ? ' (muted by link)' : '');
 
 // size thresholds for the 'next thing you can swallow' hint
-const TIERS = ['bench', 'stall', 'tree', 'forklift', 'car', 'van', 'lighthouse', 'droptower', 'container', 'fountain', 'boat', 'carousel', 'crane', 'bus', 'house', 'shop', 'apt', 'warehouse', 'office', 'silo', 'tower', 'coaster', 'ship', 'terminal', 'ferris', 'castle']
+const TIERS = ['bench', 'stall', 'tree', 'forklift', 'car', 'van', 'lighthouse', 'atc', 'droptower', 'container', 'fountain', 'stairs', 'boat', 'fuel', 'carousel', 'heli', 'crane', 'bus', 'jet', 'house', 'shop', 'apt', 'warehouse', 'office', 'silo', 'tower', 'hangar', 'coaster', 'aterm', 'ship', 'terminal', 'airliner', 'ferris', 'castle']
   .filter((k) => T[k] !== undefined)
   .map((k) => { const t = TYPES[T[k]]; return { id: t.id, label: t.label, r: t.fit / FIT_RATIO + 0.02 }; }).sort((a, b) => a.r - b.r);
 // city keeps the original keys so old saves' bests still show
 const bestKey = (mode, diff, map) => mode + ':' + diff + (map === 'city' ? '' : ':' + map);
-const MAP_NAME = { city: 'City', harbour: 'Harbour', fair: 'Funfair' };
+const MAP_NAME = { city: 'City', harbour: 'Harbour', fair: 'Funfair', airport: 'Airport' };
 const fmtSize = (r) => (r * 2).toFixed(r * 2 < 10 ? 1 : 0) + ' m';
 const fmtTime = (t) => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
@@ -194,7 +194,7 @@ function openSheet(kind) {
       <p><b>Hole eats hole.</b> A hole clearly bigger than yours can swallow you whole. Get bigger, then hunt them.</p>
       <p><b>Dash.</b> ${isTouch ? 'The DASH button' : 'Space, Shift or right-click'} gives a burst of speed for a sliver of your size.</p>
       <p><b>Road crews.</b> The city sends repair trucks after whoever is in 1st place. A truck patches the first hole it reaches and shrinks it by a fifth. Lead it over a rival and they get patched instead.</p>
-      <p><b>Maps.</b> City has a downtown of skyscrapers. Harbour has an old town, a market square, warehouses, boatyards and container docks with cranes and a lighthouse on the quay. Funfair has game stalls, teacups, carousels, drop towers, roller coasters, Ferris wheels and a castle in the middle.</p>
+      <p><b>Maps.</b> City has a downtown of skyscrapers. Harbour has an old town, a market square, warehouses, boatyards and container docks with cranes and a lighthouse on the quay. Funfair has game stalls, teacups, carousels, drop towers, roller coasters, Ferris wheels and a castle in the middle. Airport has suitcases, baggage carts, helicopters, business jets, hangars, a control tower, terminals and airliners at the gates and taxiing down the runway.</p>
       <p><b>Modes.</b> Round: biggest hole at the bell wins; if you're swallowed you respawn small. Endless: one life, see how big you get. Daily: one 2:30 round on today's city, with the same rivals and a condition of the day (rush hour, roadworks, big rivals…) for everyone; it changes at midnight.</p>
       <p>${isTouch ? '' : 'P or Esc pauses, M mutes.'}</p></div>`;
   }
@@ -373,6 +373,8 @@ function handleEvents() {
       if (t.key === 'ship') unlock('ship');
       if (t.key === 'castle') unlock('castle');
       if (t.key === 'ferris') unlock('ferris');
+      if (t.key === 'airliner') unlock('airliner');
+      if (t.key === 'atc') unlock('atc');
       if (t.key === 'tree' && ++round.trees >= 25) unlock('trees');
       if (S.stats.eaten >= 1000) unlock('thousand');
       if (e.obj.fit > 4) { audio.crunch(); R.shake = Math.min(1.2, R.shake + e.obj.fit * 0.06); }

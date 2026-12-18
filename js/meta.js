@@ -30,6 +30,8 @@ export const ACH = [
   { id: 'ferris', name: 'Big Wheel Keeps on Sinking', desc: 'Swallow a Ferris wheel.' },
   { id: 'daily', name: 'Daily Digger', desc: 'Finish a Daily round.' },
   { id: 'streak3', name: 'Three-Day Dig', desc: 'Play the Daily three days in a row.' },
+  { id: 'airliner', name: 'Cleared for Descent', desc: 'Swallow an airliner at the Airport.' },
+  { id: 'atc', name: 'Tower, Do You Copy?', desc: 'Swallow the Airport control tower.' },
   { id: 'teamwin', name: 'Team Effort', desc: 'Win a Teams round.' },
   { id: 'carry', name: 'Carry the Team', desc: 'Win a Teams round as your team\'s top scorer.' },
 ];
@@ -52,6 +54,7 @@ export const COS = [
   { id: 'candy', name: 'Candy', color: '#ff5fd2', glow: true, ach: 'combo50' },
   { id: 'mint', name: 'Mint Ticket', color: '#3dffa2', glow: true, pulse: true, ach: 'castle' },
   { id: 'sunrise', name: 'Sunrise', color: '#ff9a3c', glow: true, pulse: true, ach: 'streak3' },
+  { id: 'afterburner', name: 'Afterburner', color: '#ff3d6e', glow: true, pulse: true, ach: 'airliner' },
   { id: 'copper', name: 'Copper', color: '#e0874a', glow: true, ach: 'teamwin' },
   { id: 'captain', name: 'Captain', color: '#4fe0ff', glow: true, pulse: true, ach: 'carry' },
   { id: 'ghost', name: 'Ghost', color: '#ffffff', glow: true, pulse: true, ach: 'thousand' },
@@ -103,5 +106,5 @@ export function dailySpec(key = dayKey()) {
   for (const ch of 'sinkhole-daily:' + key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
   h >>>= 0;
   const num = Math.floor(Date.UTC(...key.split('-').map((v, i) => i === 1 ? v - 1 : +v)) / 864e5) - 20803; // 2026-12-17 = Daily #1
-  return { key, seed: h % 1e9, map: num <= 1 ? ((h >>> 3) & 1 ? 'harbour' : 'city') : ['city', 'harbour', 'fair'][(h >>> 3) % 3], cond: DAILY_CONDS[(h >>> 7) % DAILY_CONDS.length], num };
+  return { key, seed: h % 1e9, map: num <= 1 ? ((h >>> 3) & 1 ? 'harbour' : 'city') : num <= 2 ? ['city', 'harbour', 'fair'][(h >>> 3) % 3] : ['city', 'harbour', 'fair', 'airport'][(h >>> 3) % 4], cond: DAILY_CONDS[(h >>> 7) % DAILY_CONDS.length], num };
 }

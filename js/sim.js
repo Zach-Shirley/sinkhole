@@ -58,6 +58,18 @@ export const TYPES = [
   { key: 'coaster', w: 8, d: 22, h: 12, label: 'roller coaster', vm: 2.2 },
   { key: 'ferris', w: 6, d: 24, h: 26, label: 'Ferris wheel', vm: 2.4 },
   { key: 'castle', w: 20, d: 16, h: 24, label: 'fairy-tale castle', vm: 1.8 },
+  // airport
+  { key: 'bag', w: 0.45, d: 0.7, h: 0.65, label: 'suitcase' },
+  { key: 'bcart', w: 1.4, d: 2.6, h: 1.3, label: 'baggage cart' },
+  { key: 'tug', w: 1.5, d: 2.4, h: 1.5, label: 'baggage tug' },
+  { key: 'stairs', w: 2.2, d: 5.5, h: 3.6, label: 'boarding stairs' },
+  { key: 'fuel', w: 2.5, d: 8, h: 3.2, label: 'fuel truck' },
+  { key: 'heli', w: 2.6, d: 11, h: 3.4, label: 'helicopter' },
+  { key: 'jet', w: 9, d: 11, h: 3.6, label: 'business jet', vm: 1.2 },
+  { key: 'atc', w: 6, d: 6, h: 30, label: 'control tower', vm: 1.8 },
+  { key: 'hangar', w: 20, d: 15, h: 11, label: 'hangar', vm: 1.5 },
+  { key: 'aterm', w: 22, d: 15, h: 10, label: 'airport terminal', vm: 1.6 },
+  { key: 'airliner', w: 22, d: 24, h: 8, label: 'airliner', vm: 1.6 },
 ];
 export const T = {};
 TYPES.forEach((t, i) => {
@@ -87,7 +99,7 @@ export const DIFFS = {
   hard: { bots: 36, skill: [0.5, 0.95], aggr: 0.58, crewEvery: 15, crewMax: 3, crewSpeed: 14 },
 };
 // per-map tuning: Harbour Normal ran a little harder than City Normal (Endless bot-player medians ~165 s vs ~200 s, 120 seeds each)
-export const MAPS = ['city', 'harbour', 'fair'];
+export const MAPS = ['city', 'harbour', 'fair', 'airport'];
 export const MAP_TUNE = { harbour: { normal: { aggr: 0.42 } } };
 export const ROUND_TIME = 150;
 // Teams mode: three sides; teammates can't swallow each other, every bite banks points for the side
@@ -214,6 +226,15 @@ export class Sim {
         else if (d < 2) kind = r < 0.35 ? 'coaster' : r < 0.7 ? 'carousel' : 'droptower';
         else if (d >= 3 && r < 0.3) kind = 'parking';
         else kind = r < 0.6 ? 'midway' : r < 0.76 ? 'picnic' : r < 0.82 ? 'coaster' : 'resort';
+      } else if (this.map === 'airport') {
+        // runway along the south edge, gates and aprons, the terminal row, then cargo, hotels and car parks to the north
+        const r = R();
+        if (j === 7) kind = 'runway';
+        else if (j === 6) kind = i % 2 === 0 ? 'gate' : 'apron';
+        else if (j === 5) kind = i === 0 || i === 7 ? 'hangar' : 'aterm';
+        else if (j === 4 && i === 3) kind = 'atc';
+        else if (j >= 3) kind = r < 0.35 ? 'cargo' : r < 0.5 ? 'heliport' : r < 0.7 ? 'hangar' : r < 0.85 ? 'hotel' : 'parking';
+        else kind = r < 0.45 ? 'parking' : r < 0.65 ? 'hotel' : r < 0.8 ? 'park' : r < 0.9 ? 'commercial' : 'residential';
       }
       const x0 = blockOrigin(i), z0 = blockOrigin(j);
       this.blocks.push({ i, j, x0, z0, kind });
@@ -283,17 +304,36 @@ export class Sim {
         for (let row = 0; row < 3; row++) for (let k = 0; k < 6; k++) if (R() < 0.6) P(T.stall, ix + 2.4 + k * 4.05, iz + 3 + row * 9.2, row === 1 ? Math.PI : 0);
       } else if (b.kind === 'resort') {
         P(T.apt, ix + 7, iz + 7, 0); P(R() < 0.5 ? T.shop : T.apt, ix + L - 7, iz + L - 7, 0);
+      } else if (b.kind === 'gate') {
+        P(T.airliner, ix + L / 2, iz + L / 2, Math.PI);
+      } else if (b.kind === 'aterm') {
+        P(T.aterm, ix + L / 2, iz + 9, 0);
+      } else if (b.kind === 'hangar') {
+        P(T.hangar, ix + L / 2, iz + 8, 0); P(T.jet, ix + L / 2 + (R() - 0.5) * 6, iz + 20, Math.PI);
+      } else if (b.kind === 'atc') {
+        P(T.atc, ix + L / 2, iz + L / 2, 0);
+      } else if (b.kind === 'heliport') {
+        P(T.heli, ix + 7, iz + L / 2, 0); if (R() < 0.7) P(T.heli, ix + L - 7, iz + L / 2, 0);
+      } else if (b.kind === 'hotel') {
+        P(T.apt, ix + 7, iz + 7, 0); P(R() < 0.5 ? T.office : T.apt, ix + L - 7, iz + L - 7, 0);
+      } else if (b.kind === 'apron') {
+        P(T.fuel, ix + 5, iz + L / 2, 0); P(T.stairs, ix + 12, iz + 6, 0); if (R() < 0.5) P(T.jet, ix + 17, iz + 16, Math.PI);
+      } else if (b.kind === 'cargo') {
+        for (let row = 0; row < 2; row++) for (let k = 0; k < 7; k++) if (R() < 0.7) P(T.container, ix + 1.7 + k * 3.6, iz + 3.5 + row * 7, 0);
       } else if (b.kind === 'market') {
         for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) if (a !== 1 || c !== 1) P(T.kiosk, ix + 4 + a * 8.5, iz + 4 + c * 8.5, 0);
         P(T.fountain, ix + L / 2, iz + L / 2, 0);
       }
     }
     // roads: parked cars, buses, cones
+    const air = this.map === 'airport';
     for (let k = 0; k <= N; k++) {
       const c = roadCenter(k);
       for (let j = 0; j < N; j++) {
         const s0 = blockOrigin(j), s1 = s0 + BLOCK;
         for (const vertical of [true, false]) {
+          // keep the runway and its edge roads clear
+          if (air && (vertical ? j === 7 : k >= 7)) continue;
           for (const side of [-1, 1]) {
             for (let s = s0 + 3; s < s1 - 3; s += 6.2) {
               if (R() < 0.33) {
@@ -319,9 +359,18 @@ export class Sim {
       }
     }
     // moving traffic: right-hand lanes, wrap around the map edge
+    if (air) {
+      // two airliners taxi the runway, half a lap apart
+      const rz = blockOrigin(7) + BLOCK / 2;
+      for (const x of [-HALF * 0.6, HALF * 0.4]) {
+        const o = P(T.airliner, x, rz, Math.PI / 2, false);
+        if (o) this.addMover(o, 'x', 5, -HALF - 14, HALF + 14, true);
+      }
+    }
     for (let k = 0; k <= N; k++) {
       const c = roadCenter(k);
       for (const vertical of [true, false]) {
+        if (air && !vertical && k >= 7) continue;
         const n = Math.round((1 + (R() * 2.2 | 0)) * this.traffic);
         for (let q = 0; q < n; q++) {
           const dir = R() < 0.5 ? 1 : -1;
@@ -343,6 +392,7 @@ export class Sim {
     // block fill: sidewalks + lot details
     for (const b of this.blocks) {
       const ix = b.x0 + SW, iz = b.z0 + SW, L = BLOCK - 2 * SW;
+      if (b.kind === 'runway') continue; // open tarmac: no sidewalk, lamps or walkers
       // sidewalk ring items
       for (let e = 0; e < 4; e++) {
         for (let s = 2; s < BLOCK - 1; s += 7.5) {
@@ -388,6 +438,15 @@ export class Sim {
       else if (b.kind === 'picnic') { rnd(12, T.tree, 1.3); rnd(6, T.bench); rnd(6, T.person); rnd(6, T.bush); rnd(2, T.cart, 1.5); }
       else if (b.kind === 'resort') { rnd(4, T.tree, 1.3); rnd(4, T.person); rnd(2, T.car, 2); rnd(3, T.bush); }
       else if (b.kind === 'boatyard') { rnd(6, T.barrel); rnd(4, T.crate); rnd(4, T.person); rnd(1, T.forklift, 2); }
+      else if (b.kind === 'runway') { /* kept clear for the taxiing airliners */ }
+      else if (b.kind === 'gate') { rnd(4, T.bcart, 2); rnd(2, T.tug, 2); rnd(1, T.stairs, 3); rnd(6, T.bag); rnd(3, T.person); rnd(4, T.cone); }
+      else if (b.kind === 'apron') { rnd(6, T.bcart, 2); rnd(3, T.tug, 2); rnd(10, T.bag); rnd(4, T.person); rnd(5, T.cone); }
+      else if (b.kind === 'aterm') { rnd(16, T.person); rnd(14, T.bag); rnd(3, T.bench); rnd(2, T.bin); rnd(3, T.car, 2); rnd(1, T.bus, 4); }
+      else if (b.kind === 'hangar') { rnd(3, T.tug, 2); rnd(4, T.barrel); rnd(4, T.crate); rnd(3, T.person); rnd(1, T.forklift, 2); }
+      else if (b.kind === 'atc') { rnd(4, T.tree, 1.3); rnd(4, T.person); rnd(2, T.car, 2); rnd(4, T.bush); }
+      else if (b.kind === 'heliport') { rnd(3, T.person); rnd(3, T.cone); rnd(2, T.barrel); }
+      else if (b.kind === 'hotel') { rnd(4, T.tree, 1.3); rnd(6, T.person); rnd(6, T.bag); rnd(3, T.car, 2); rnd(3, T.bush); }
+      else if (b.kind === 'cargo') { rnd(8, T.crate); rnd(4, T.forklift, 2); rnd(3, T.bcart, 2); rnd(3, T.person); rnd(1, T.van, 3); }
       else if (b.kind === 'market') { rnd(16, T.person); rnd(6, T.crate); rnd(4, T.barrel); rnd(4, T.bench); rnd(3, T.bin); rnd(2, T.tree, 1.3); }
     }
   }

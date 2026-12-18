@@ -1,6 +1,6 @@
 // Sinkhole.io — Three.js renderer. Holes are real: the ground is stencil-masked, so swallowed things drop into a pit.
 import * as THREE from './vendor/three.min.js';
-import { TYPES, T, SIZE, HALF, N, BLOCK, ROAD, SW, roadCenter, pitDepth } from './sim.js';
+import { TYPES, T, SIZE, HALF, N, BLOCK, ROAD, SW, roadCenter, blockOrigin, pitDepth } from './sim.js';
 
 const C = (hex) => new THREE.Color(hex);
 
@@ -259,6 +259,52 @@ function buildTypes() {
       ...[-2.5, 2.5].flatMap((x) => [cyl(1.1, 1.1, 5, x, 19, -1, '#efe7f5', 10), cone(1.4, 3, x, 24, -1, '#ec4899', 10)]),
       box(4, 5, 0.3, 0, 0, 6.02, '#5a3b26'), box(16.4, 0.6, 12.4, 0, 10, 0, '#d6cde0'), box(0.08, 3, 0.08, 0, 30, -1, '#333'), box(1.4, 0.8, 0.05, 0.7, 32, -1, '#e5484d')]),
     tex: true, palette: ['#f3e8ff', '#fde2e4', '#e0f2fe'] };
+
+  // ---- airport ----
+  const zcyl = (r, len, x, y, z, hex, seg = 10) => { const g = new THREE.CylinderGeometry(r, r, len, seg); g.rotateX(Math.PI / 2); g.translate(x, y, z); return colored(g, hex); };
+  const nose = (r, len, x, y, z, hex, dir = 1) => { const g = new THREE.ConeGeometry(r, len, 10); g.rotateX(dir * Math.PI / 2); g.translate(x, y, z); return colored(g, hex); };
+  const tyre = (x, z, s = 0.5) => box(0.3, s, s, x, 0, z, '#1d1d1d');
+  D.bag = { tint: merge([box(0.42, 0.52, 0.68, 0, 0.06, 0, '#ffffff')]), base: merge([box(0.06, 0.12, 0.3, 0, 0.58, 0, '#222')]),
+    palette: ['#1f2937', '#b91c1c', '#2563eb', '#16a34a', '#f59e0b', '#7c3aed', '#64748b'] };
+  D.bcart = { tint: merge([box(1.1, 0.5, 0.9, 0, 0.62, -0.6, '#ffffff'), box(1.0, 0.45, 0.8, 0.05, 0.62, 0.55, '#ffffff')]),
+    base: merge([box(1.4, 0.22, 2.6, 0, 0.4, 0, '#5b6068'), box(0.08, 0.7, 2.6, -0.66, 0.6, 0, '#9aa0a6'), tyre(0.6, 0.9, 0.42), tyre(-0.6, 0.9, 0.42), tyre(0.6, -0.9, 0.42), tyre(-0.6, -0.9, 0.42)]),
+    palette: ['#1f2937', '#b91c1c', '#2563eb', '#f59e0b', '#16a34a'] };
+  D.tug = { tint: merge([box(1.5, 0.75, 2.4, 0, 0.3, 0, '#ffffff')]),
+    base: merge([box(1.3, 0.08, 1.0, 0, 1.45, -0.5, '#2b2b2b'), box(0.08, 0.4, 0.08, 0.6, 1.05, -0.05, '#2b2b2b'), box(0.08, 0.4, 0.08, -0.6, 1.05, -0.05, '#2b2b2b'), box(1.1, 0.3, 0.6, 0, 1.05, -0.8, '#26313f'),
+      tyre(0.7, 0.8), tyre(-0.7, 0.8), tyre(0.7, -0.8), tyre(-0.7, -0.8)]),
+    palette: ['#f2c94c', '#e67e22', '#f4f4f4', '#2e86c1'] };
+  D.stairs = { tint: merge([box(2.2, 0.9, 5.5, 0, 0.3, 0, '#ffffff')]),
+    base: merge([strut(0, 1.2, -2.2, 0, 3.3, 2.0, 1.4, '#d9d4c8'), box(1.6, 0.15, 1.4, 0, 3.3, 2.0, '#d9d4c8'), strut(0.75, 2.0, -2.2, 0.75, 3.9, 2.6, 0.08, '#555'), strut(-0.75, 2.0, -2.2, -0.75, 3.9, 2.6, 0.08, '#555'),
+      box(1.9, 0.5, 1.4, 0, 1.2, -2.0, '#26313f'), tyre(1, 1.8), tyre(-1, 1.8), tyre(1, -1.8), tyre(-1, -1.8)]),
+    palette: ['#f4f4f4', '#f2c94c', '#2e86c1'] };
+  D.fuel = { tint: merge([box(2.3, 1.6, 1.9, 0, 0.5, 3.0, '#ffffff')]),
+    base: merge([zcyl(1.15, 5.6, 0, 2.0, -0.9, '#e9e9e9', 12), box(2.4, 0.4, 7.8, 0, 0.5, 0, '#3a3f46'), box(2.1, 0.55, 0.06, 0, 1.45, 3.96, '#26313f'), box(2.32, 0.18, 5.4, 0, 2.0, -0.9, '#d2242b'),
+      tyre(1.1, 2.8, 0.8), tyre(-1.1, 2.8, 0.8), tyre(1.1, -2.2, 0.8), tyre(-1.1, -2.2, 0.8), tyre(1.1, -3.2, 0.8), tyre(-1.1, -3.2, 0.8)]),
+    palette: ['#d2242b', '#f4f4f4', '#2563eb'] };
+  D.heli = { tint: merge([box(2.2, 1.9, 4.2, 0, 0.6, 0.8, '#ffffff'), box(0.45, 0.5, 4.8, 0, 1.6, -3.6, '#ffffff'), box(0.15, 1.3, 0.9, 0, 1.8, -5.6, '#ffffff')]),
+    base: merge([box(1.9, 0.9, 1.0, 0, 1.4, 2.45, '#26313f'), box(0.3, 0.5, 0.3, 0, 2.5, 0.6, '#444'), box(10.5, 0.08, 0.35, 0, 3.05, 0.6, '#333'), box(0.35, 0.08, 10.5, 0, 3.08, 0.6, '#333'),
+      box(0.12, 0.12, 4.4, 0.95, 0, 0.8, '#555'), box(0.12, 0.12, 4.4, -0.95, 0, 0.8, '#555'), box(0.1, 0.6, 0.1, 0.95, 0.1, 1.8, '#555'), box(0.1, 0.6, 0.1, -0.95, 0.1, 1.8, '#555'), box(0.1, 0.6, 0.1, 0.95, 0.1, -0.2, '#555'), box(0.1, 0.6, 0.1, -0.95, 0.1, -0.2, '#555')]),
+    palette: ['#d2242b', '#1f2937', '#f2c94c', '#f4f4f4', '#2563eb'] };
+  D.jet = { tint: merge([box(0.25, 1.9, 1.5, 0, 2.0, -4.6, '#ffffff'), box(0.06, 0.25, 7.5, 1.0, 1.75, 0, '#ffffff'), box(0.06, 0.25, 7.5, -1.0, 1.75, 0, '#ffffff')]),
+    base: merge([zcyl(1.0, 8.6, 0, 1.6, -0.6, '#f4f4f4', 10), nose(1.0, 2.2, 0, 1.6, 4.6, '#f4f4f4'), box(9, 0.18, 2.2, 0, 1.15, -0.6, '#e9e9e9'), box(3.4, 0.15, 1.1, 0, 3.7, -5.0, '#e9e9e9'),
+      zcyl(0.45, 1.8, 1.4, 2.0, -3.0, '#cfd3d8'), zcyl(0.45, 1.8, -1.4, 2.0, -3.0, '#cfd3d8'), box(1.6, 0.35, 0.8, 0, 2.15, 2.9, '#26313f'), box(0.12, 0.9, 0.12, 0, 0, 3.3, '#333'), box(0.12, 0.9, 0.12, 1.1, 0, -1.2, '#333'), box(0.12, 0.9, 0.12, -1.1, 0, -1.2, '#333')]),
+    palette: ['#1f4e79', '#b91c1c', '#111827', '#c9a227'] };
+  D.airliner = { tint: merge([box(0.45, 4.2, 3.8, 0, 3.8, -10.0, '#ffffff'), box(0.08, 0.45, 18, 1.92, 2.4, 0.5, '#ffffff'), box(0.08, 0.45, 18, -1.92, 2.4, 0.5, '#ffffff'), zcyl(0.95, 3.0, 5.5, 1.3, 1.0, '#ffffff'), zcyl(0.95, 3.0, -5.5, 1.3, 1.0, '#ffffff')]),
+    base: merge([zcyl(1.9, 19, 0, 2.6, -0.5, '#f4f4f4', 14), nose(1.9, 3.2, 0, 2.6, 10.6, '#f4f4f4'), nose(1.9, 3.0, 0, 2.6, -11.5, '#f4f4f4', -1),
+      strut(-11, 1.7, -3.5, 0, 1.9, 1.5, 0.4, '#e3e3e3'), strut(11, 1.7, -3.5, 0, 1.9, 1.5, 0.4, '#e3e3e3'), box(4.0, 0.35, 4.5, 0, 1.75, -0.6, '#e3e3e3'),
+      box(8.5, 0.25, 2.2, 0, 4.0, -10.6, '#e3e3e3'), box(0.08, 0.3, 15, 1.93, 3.0, 0.5, '#2c3e50'), box(0.08, 0.3, 15, -1.93, 3.0, 0.5, '#2c3e50'), box(2.4, 0.5, 0.9, 0, 3.4, 10.0, '#26313f'),
+      box(0.2, 0.8, 0.2, 0, 0, 8.5, '#333'), box(0.25, 0.8, 0.25, 1.4, 0, -1.5, '#333'), box(0.25, 0.8, 0.25, -1.4, 0, -1.5, '#333')]),
+    palette: ['#1f4e79', '#c8323c', '#0f766e', '#7c3aed', '#f59e0b', '#111827'] };
+  D.atc = { tint: merge([cyl(1.5, 1.8, 23, 0, 1.5, 0, '#ffffff', 10)]),
+    base: merge([box(6, 1.5, 6, 0, 0, 0, '#b8b2a5'), cyl(2.6, 1.6, 1.2, 0, 24.5, 0, '#d9d4c8', 10), cyl(3.0, 2.6, 3.2, 0, 25.7, 0, '#3d6a8c', 10), cyl(3.3, 3.3, 0.6, 0, 28.9, 0, '#e9e4d8', 10), box(0.1, 1.4, 0.1, 0.8, 29.5, 0, '#333'), ball(0.3, 0.8, 30.9, 0, '#e5484d')]),
+    palette: ['#e9e4d8', '#d6d3cc', '#f4f4f4'] };
+  D.hangar = { tint: (() => { const g = new THREE.CylinderGeometry(10, 10, 15, 18, 1, false, Math.PI / 2, Math.PI); g.rotateX(Math.PI / 2); g.scale(1, 1.1, 1); return colored(g, '#ffffff'); })(),
+    base: merge([box(14, 8, 0.2, 0, 0, 7.45, '#3d4349'), box(0.12, 8, 0.25, -3.5, 0, 7.55, '#7d858c'), box(0.12, 8, 0.25, 3.5, 0, 7.55, '#7d858c'), box(20.4, 0.4, 15.4, 0, 0, 0, '#8d8a80')]),
+    palette: ['#b9c2c9', '#9fb3c8', '#c7c0b0', '#8fa39a'] };
+  D.aterm = { tint: walls(22, 7, 15, '#ffffff', 2.5, 3.5),
+    base: merge([box(22.6, 0.5, 15.6, 0, 7, 0, '#e9e4d8'), box(15, 2.6, 9, 0, 7.5, -1, '#9fc3d8'), box(15.4, 0.3, 9.4, 0, 10.1, -1, '#e9e4d8'), box(22, 0.3, 3.5, 0, 3.4, 9.2, '#e9e4d8'),
+      box(0.3, 3.4, 0.3, -10.5, 0, 10.7, '#555'), box(0.3, 3.4, 0.3, 10.5, 0, 10.7, '#555'), box(9, 1.2, 0.2, 0, 5.6, 7.56, '#0f766e')]),
+    tex: true, palette: ['#dfe9f0', '#e6e2d8'] };
   return D;
 }
 
@@ -562,6 +608,7 @@ export class Renderer {
     Q(-HALF - 3, -HALF - 3, HALF + 3, HALF + 3, '#8d8a80');
     Q(-HALF, -HALF, HALF, HALF, '#50545b');
     if (sim.map === 'fair') Q(-HALF - 3, -HALF - 3, HALF + 3, HALF + 3, '#d8c7a4');
+    const air = sim.map === 'airport';
     if (sim.map === 'harbour') {
       // the sea along the south edge, with a stone quay
       Q(-O, HALF + 3, O, O, '#2c6f8e');
@@ -570,7 +617,8 @@ export class Renderer {
     }
     const kindCol = { residential: '#86b45e', commercial: '#b5aea2', downtown: '#c8c1b4', park: '#74ab52', parking: '#5a5e65',
       docks: '#a19e96', drydock: '#6d777d', terminal: '#c9c3b8', warehouse: '#97938b', boatyard: '#9aa0a3', market: '#cdb99a',
-      castle: '#cfd9c0', plaza: '#e3d2b0', ferris: '#cbbfa8', coaster: '#9fbf7a', carousel: '#e3c9b0', droptower: '#c9bfae', midway: '#e0c8a0', picnic: '#79b058', resort: '#b9c7a8' };
+      castle: '#cfd9c0', plaza: '#e3d2b0', ferris: '#cbbfa8', coaster: '#9fbf7a', carousel: '#e3c9b0', droptower: '#c9bfae', midway: '#e0c8a0', picnic: '#79b058', resort: '#b9c7a8',
+      runway: '#3d4146', gate: '#8a8e93', apron: '#8a8e93', aterm: '#c9c3b8', hangar: '#8f9296', atc: '#86b45e', heliport: '#6d7c6a', hotel: '#b9c7a8', cargo: '#97938b' };
     for (const b of sim.blocks) {
       Q(b.x0, b.z0, b.x0 + BLOCK, b.z0 + BLOCK, '#bdb7ac');
       Q(b.x0 + 0.25, b.z0 + 0.25, b.x0 + BLOCK - 0.25, b.z0 + BLOCK - 0.25, '#c9c3b8');
@@ -599,26 +647,43 @@ export class Renderer {
         Q(ix + L / 2 - 2, iz + L / 2, ix + L / 2 + 2, iz + L, '#e3d2b0');
       } else if (b.kind === 'market') {
         for (let k = 1; k < 8; k++) { Q(ix + k * L / 8 - 0.04, iz, ix + k * L / 8 + 0.04, iz + L, '#b9a586'); Q(ix, iz + k * L / 8 - 0.04, ix + L, iz + k * L / 8 + 0.04, '#b9a586'); }
+      } else if (b.kind === 'gate' || b.kind === 'apron') {
+        Q(ix + L / 2 - 0.15, iz, ix + L / 2 + 0.15, iz + L, '#f2c94c');
+        if (b.kind === 'apron') { Q(ix, iz + L / 2 - 0.15, ix + L, iz + L / 2 + 0.15, '#f2c94c'); }
+        else Q(ix + 3, iz + 1.5, ix + L - 3, iz + 1.8, '#f2c94c');
+      } else if (b.kind === 'heliport') {
+        for (const cx of [ix + 7, ix + L - 7]) {
+          const cz = iz + L / 2;
+          Q(cx - 6, cz - 6, cx + 6, cz + 6, '#3f4a44'); Q(cx - 5.6, cz - 5.6, cx + 5.6, cz + 5.6, '#4c5751');
+          Q(cx - 2.4, cz - 3, cx - 1.6, cz + 3, '#f4f4f4'); Q(cx + 1.6, cz - 3, cx + 2.4, cz + 3, '#f4f4f4'); Q(cx - 1.6, cz - 0.4, cx + 1.6, cz + 0.4, '#f4f4f4');
+        }
       } else if (b.kind === 'downtown') {
         for (let k = 1; k < 5; k++) { Q(ix + k * L / 5 - 0.05, iz, ix + k * L / 5 + 0.05, iz + L, '#b9b2a5'); Q(ix, iz + k * L / 5 - 0.05, ix + L, iz + k * L / 5 + 0.05, '#b9b2a5'); }
       }
+    }
+    if (air) {
+      // one continuous runway across the south row, with centreline, edge lines and threshold bars
+      const z0 = blockOrigin(7) - 2, z1 = HALF, zc = blockOrigin(7) + BLOCK / 2;
+      Q(-HALF, z0, HALF, z1, '#3d4146');
+      Q(-HALF, z0 + 0.8, HALF, z0 + 1.1, '#f4f4f4'); Q(-HALF, z1 - 1.1, HALF, z1 - 0.8, '#f4f4f4');
+      for (let x = -HALF + 26; x < HALF - 26; x += 12) Q(x, zc - 0.3, x + 6, zc + 0.3, '#f4f4f4');
+      for (const xe of [-HALF + 4, HALF - 20]) for (let q = 0; q < 8; q++) { const z = zc - 11 + q * 3; Q(xe, z, xe + 16, z + 1.4, '#f4f4f4'); }
     }
     // lane markings
     for (let k = 0; k <= N; k++) {
       const c = roadCenter(k);
       for (let j = 0; j < N; j++) {
         const s0 = -HALF + ROAD + j * (BLOCK + ROAD);
+        const vOk = !(air && j === 7), hOk = !(air && k === 8);
         for (let s = s0 + 1.5; s < s0 + BLOCK - 1.5; s += 4) {
-          Q(c - 0.12, s, c + 0.12, s + 2, '#f2c94c');
-          Q(s, c - 0.12, s + 2, c + 0.12, '#f2c94c');
+          if (vOk) Q(c - 0.12, s, c + 0.12, s + 2, '#f2c94c');
+          if (hOk) Q(s, c - 0.12, s + 2, c + 0.12, '#f2c94c');
         }
         // crosswalks
         for (let q = 0; q < 6; q++) {
           const off = -ROAD / 2 + 1.2 + q * 1.4;
-          Q(c + off, s0 + 0.4, c + off + 0.7, s0 + 2.0, '#e9e9e9');
-          Q(c + off, s0 + BLOCK - 2.0, c + off + 0.7, s0 + BLOCK - 0.4, '#e9e9e9');
-          Q(s0 + 0.4, c + off, s0 + 2.0, c + off + 0.7, '#e9e9e9');
-          Q(s0 + BLOCK - 2.0, c + off, s0 + BLOCK - 0.4, c + off + 0.7, '#e9e9e9');
+          if (vOk && !(air && j === 6)) { Q(c + off, s0 + 0.4, c + off + 0.7, s0 + 2.0, '#e9e9e9'); Q(c + off, s0 + BLOCK - 2.0, c + off + 0.7, s0 + BLOCK - 0.4, '#e9e9e9'); }
+          if (hOk && !(air && k === 7)) { Q(s0 + 0.4, c + off, s0 + 2.0, c + off + 0.7, '#e9e9e9'); Q(s0 + BLOCK - 2.0, c + off, s0 + BLOCK - 0.4, c + off + 0.7, '#e9e9e9'); }
         }
       }
     }
