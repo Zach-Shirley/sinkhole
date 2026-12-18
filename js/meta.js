@@ -34,6 +34,8 @@ export const ACH = [
   { id: 'atc', name: 'Tower, Do You Copy?', desc: 'Swallow the Airport control tower.' },
   { id: 'teamwin', name: 'Team Effort', desc: 'Win a Teams round.' },
   { id: 'carry', name: 'Carry the Team', desc: 'Win a Teams round as your team\'s top scorer.' },
+  { id: 'rushwin', name: 'Rush Hour', desc: 'Win a Rush round.' },
+  { id: 'redline', name: 'Redline', desc: 'Push your Rush chain all the way to ×2.' },
 ];
 
 // rim cosmetics
@@ -57,6 +59,8 @@ export const COS = [
   { id: 'afterburner', name: 'Afterburner', color: '#ff3d6e', glow: true, pulse: true, ach: 'airliner' },
   { id: 'copper', name: 'Copper', color: '#e0874a', glow: true, ach: 'teamwin' },
   { id: 'captain', name: 'Captain', color: '#4fe0ff', glow: true, pulse: true, ach: 'carry' },
+  { id: 'nitro', name: 'Nitro', color: '#38f0ff', glow: true, pulse: true, ach: 'rushwin' },
+  { id: 'redline', name: 'Redline', color: '#ff2a2a', glow: true, ach: 'redline' },
   { id: 'ghost', name: 'Ghost', color: '#ffffff', glow: true, pulse: true, ach: 'thousand' },
   { id: 'rainbow', name: 'Rainbow', color: '#ffffff', glow: true, rainbow: true, ach: 'winHard' },
 ];

@@ -22,6 +22,12 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 #board .sep { border-top: 1px solid var(--line); margin: 3px 0; }
 #timer { position: absolute; left: 50%; transform: translateX(-50%); top: max(10px, env(safe-area-inset-top)); background: var(--glass); border: 1px solid var(--line);
   border-radius: 14px; padding: 6px 14px; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
+#chain { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 46px); background: var(--glass); border: 1px solid var(--line);
+  border-radius: 12px; padding: 3px 12px 6px; text-align: center; min-width: 86px; overflow: hidden; }
+#chain b { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
+#chain span { font-size: 10px; letter-spacing: .14em; font-weight: 800; opacity: .7; margin-left: 6px; vertical-align: 2px; }
+#chain i { position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--t, 0) * 100%); background: var(--cc, #ffd166); }
+#chain.full b { color: #ff5a5a; text-shadow: 0 0 10px rgba(255, 70, 70, .8); }
 #timer.low { color: #ff8f97; animation: pulse 0.6s infinite alternate; }
 @keyframes pulse { to { transform: translateX(-50%) scale(1.08); } }
 #topbtns { position: absolute; right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; gap: 8px; }
@@ -105,6 +111,9 @@ h2 { margin: 2px 0 8px; font-size: 28px; }
   #board { font-size: 11.5px; min-width: 0; padding: 5px 8px; }
   #board .r .n { max-width: 84px; }
   #timer { font-size: 18px; padding: 5px 10px; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: auto; right: max(10px, env(safe-area-inset-right)); transform: none; }
+  #chain { left: auto; right: max(10px, env(safe-area-inset-right)); transform: none; top: calc(max(10px, env(safe-area-inset-top)) + 98px); min-width: 0; padding: 2px 9px 5px; }
+  #chain b { font-size: 15px; }
+  #chain span { font-size: 9px; margin-left: 4px; }
   @keyframes pulse { to { transform: scale(1.08); } }
   #crewWarn { font-size: 13px; }
   #hint { bottom: 160px; font-size: 14px; }

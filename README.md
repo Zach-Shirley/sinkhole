@@ -6,6 +6,7 @@ Play: https://zach-shirley.github.io/sinkhole/
 
 ## How it plays
 - **Round (2:30):** biggest hole at the bell wins. If you get swallowed you respawn small.
+- **Rush:** a 1:30 round where food regrows fast and quick chains of swallows (each within a second of the last) multiply what every hole gains, up to ×2 at a 31-swallow chain. A meter under the timer shows your multiplier and how long until the chain breaks.
 - **Endless:** one life. How big can you get?
 - **Teams:** three colour teams (five, six or eight a side by difficulty) in a 2:30 round. Teammates can't swallow each other and bots ignore their own side; every bite banks points for your team, and the team with the most points at the bell wins.
 - **Daily:** one 2:30 round on today's seeded city, harbour, funfair or airport. Everyone gets the same layout, the same rivals and the same condition of the day (rush hour, roadworks, big rivals, packed, or a clear day). Keeps today's best and a day streak.
@@ -13,7 +14,7 @@ Play: https://zach-shirley.github.io/sinkhole/
 - **Easy / Normal / Hard:** 18 / 26 / 36 rival holes (bots), with sharper bots and more road crews as it gets harder.
 - **Road crews (the twist):** the city dispatches orange repair trucks along the streets after whoever is in 1st place. A truck patches the first hole it rolls over and shrinks it by a fifth. Lead one over a rival and they get patched instead.
 - **Dash:** a burst of speed that costs a sliver of your size.
-- **Rim styles:** 21 hole rims, most unlocked by the 32 awards.
+- **Rim styles:** 23 hole rims, most unlocked by the 34 awards.
 
 Controls: drag anywhere (touch), point with the mouse or WASD/arrows (desktop). Space/Shift/right-click to dash, P/Esc to pause, M to mute.
 

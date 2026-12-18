@@ -15,6 +15,7 @@
 <div id="hud" class="hidden">
   <div id="board"></div>
   <div id="timer">2:30</div>
+  <div id="chain" class="hidden"><b>×1.0</b><span>CHAIN</span><i></i></div>
   <div id="topbtns">
     <button id="btnMute" class="iconbtn" aria-label="Mute">🔊</button>
     <button id="btnPause" class="iconbtn" aria-label="Pause">❚❚</button>
@@ -35,9 +36,10 @@
     <button id="btnPlay" class="big">PLAY</button>
     <div class="seg" id="segMode">
       <button data-v="timed">Round<small>2:30</small></button>
+      <button data-v="rush">Rush<small>1:30</small></button>
       <button data-v="endless">Endless<small>one life</small></button>
       <button data-v="teams">Teams<small>3 sides</small></button>
-      <button data-v="daily">Daily<small>new daily</small></button>
+      <button data-v="daily">Daily<small>today</small></button>
     </div>
     <div id="dailyCard" class="daily hidden"></div>
     <div class="seg" id="segMap">

@@ -110,6 +110,9 @@ export const TEAMS = [
   { id: 'blue', name: 'Blue', color: '#3d8bff' },
   { id: 'gold', name: 'Gold', color: '#ffc21a' },
 ];
+// Rush: a short round where food regrows fast and quick chains of swallows multiply the gain, for every hole
+export const RUSH_TIME = 90, RUSH_GAP = 1.0, RUSH_FULL = 30, RUSH_REGROW = 0.4;
+export const rushMult = (chain) => 1 + Math.min(1, Math.max(0, chain - 1) / RUSH_FULL);
 export const GRACE = 15, SMALL_R = 4, SMALL_BONUS = 1.2;
 
 export const speedOf = (r) => 10 + 0.7 * Math.sqrt(r);
@@ -125,7 +128,8 @@ export class Sim {
     this.seed = opts.seed ?? ((Math.random() * 1e9) | 0);
     this.rand = makeRng(this.seed);
     this.t = 0;
-    this.timeLeft = this.mode === 'timed' ? ROUND_TIME : Infinity;
+    this.rush = !!opts.rush && this.mode === 'timed';
+    this.timeLeft = this.mode === 'timed' ? (this.rush ? RUSH_TIME : ROUND_TIME) : Infinity;
     this.over = false;
     this.events = [];
     this.objects = [];
@@ -563,7 +567,7 @@ export class Sim {
   }
 
   respawn(h) {
-    h.alive = true; h.dying = 0; h.eater = null;
+    h.alive = true; h.dying = 0; h.eater = null; h.chain = 0; h.chainT = -9;
     this.setR(h, START_R); h.peak = START_R;
     if (!h.player) {
       this.usedNames.delete(h.name);
@@ -783,18 +787,17 @@ export class Sim {
       if (!o.counted && o.y < -o.h * 0.5) {
         o.counted = true;
         if (h.alive) {
-          this.bank(h, this.gain(h, o)); h.eaten++;
-          this.events.push({ k: 'eat', obj: o, hole: h });
+          this.eatObj(h, o);
         }
       }
       if (o.y < -(o.h + pitDepth(h.r) * 0.9) || o.ft > 3) {
-        if (!o.counted && h.alive) { this.bank(h, this.gain(h, o)); h.eaten++; this.events.push({ k: 'eat', obj: o, hole: h }); }
+        if (!o.counted && h.alive) this.eatObj(h, o);
         o.state = 2; o.owner = null;
         const f = o.fit;
         // regrow sooner when the city is thin, so long Endless runs keep food around
         this.goneCount = (this.goneCount || 0) + 1;
         const thin = this.goneCount / this.objects.length > 0.4 ? 0.5 : 1;
-        o.respawnAt = this.t + thin * (f < 1 ? 10 + this.rand() * 8 : f < 4 ? 20 + this.rand() * 15 : 45 + this.rand() * 30);
+        o.respawnAt = this.t + thin * (this.rush ? RUSH_REGROW : 1) * (f < 1 ? 10 + this.rand() * 8 : f < 4 ? 20 + this.rand() * 15 : 45 + this.rand() * 30);
         // object goes back to its home spot when it regrows
         o.x = o.hx; o.z = o.hz; this.moveCell(o);
         const m = o.mover;
@@ -855,6 +858,22 @@ export class Sim {
 
   // the player's hole grows a little faster while it is small (start and after a respawn)
   gain(h, o) { return h.player && h.r < SMALL_R ? o.val * SMALL_BONUS : o.val; }
+
+  eatObj(h, o) {
+    let g = this.gain(h, o);
+    if (this.rush) {
+      h.chain = this.t - (h.chainT ?? -9) < RUSH_GAP ? (h.chain || 0) + 1 : 1;
+      h.chainT = this.t;
+      if (h.chain > (h.bestChain || 0)) h.bestChain = h.chain;
+      if (h.chain === RUSH_FULL + 1) this.events.push({ k: 'redline', hole: h });
+      g *= rushMult(h.chain);
+    }
+    this.bank(h, g); h.eaten++;
+    this.events.push({ k: 'eat', obj: o, hole: h });
+  }
+
+  // live chain multiplier (drops back to x1 once the gap runs out)
+  chainOf(h) { return this.rush && this.t - (h.chainT ?? -9) < RUSH_GAP ? rushMult(h.chain || 0) : 1; }
 
   bank(h, amt) {
     h.area += amt; h.pts += amt;

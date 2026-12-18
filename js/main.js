@@ -1,4 +1,4 @@
-import { Sim, TYPES, T, ROUND_TIME, DIFFS, HALF, FIT_RATIO, START_R } from './sim.js';
+import { Sim, TYPES, T, ROUND_TIME, DIFFS, HALF, FIT_RATIO, START_R, RUSH_GAP, rushMult } from './sim.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
 import { ACH, COS, load, save, cosUnlocked, dailySpec, dayKey, prevDayKey } from './meta.js';
@@ -158,7 +158,8 @@ function refreshMenu() {
       : `Three teams of ${{ easy: 'five', normal: 'six', hard: 'eight' }[S.diff]}. Teammates can't swallow each other; every bite scores for your side.`;
     return;
   }
-  $('bestLine').textContent = b ? (S.mode === 'timed'
+  if (S.mode === 'rush' && !b) { $('bestLine').textContent = '90 seconds. Swallow things in quick succession to build a chain: up to ×2 on everything you eat.'; return; }
+  $('bestLine').textContent = b ? (S.mode !== 'endless'
     ? `Best (${MAP_NAME[S.map]}, ${S.diff}): ${fmtSize(b.size / 2)} · best finish #${b.rank}`
     : `Best (${MAP_NAME[S.map]}, ${S.diff}): ${fmtSize(b.size / 2)} · survived ${fmtTime(b.time)}`) : 'Tip: anything smaller than your hole falls in.';
 }
@@ -195,7 +196,7 @@ function openSheet(kind) {
       <p><b>Dash.</b> ${isTouch ? 'The DASH button' : 'Space, Shift or right-click'} gives a burst of speed for a sliver of your size.</p>
       <p><b>Road crews.</b> The city sends repair trucks after whoever is in 1st place. A truck patches the first hole it reaches and shrinks it by a fifth. Lead it over a rival and they get patched instead.</p>
       <p><b>Maps.</b> City has a downtown of skyscrapers. Harbour has an old town, a market square, warehouses, boatyards and container docks with cranes and a lighthouse on the quay. Funfair has game stalls, teacups, carousels, drop towers, roller coasters, Ferris wheels and a castle in the middle. Airport has suitcases, baggage carts, helicopters, business jets, hangars, a control tower, terminals and airliners at the gates and taxiing down the runway.</p>
-      <p><b>Modes.</b> Round: biggest hole at the bell wins; if you're swallowed you respawn small. Endless: one life, see how big you get. Daily: one 2:30 round on today's city, with the same rivals and a condition of the day (rush hour, roadworks, big rivals…) for everyone; it changes at midnight.</p>
+      <p><b>Modes.</b> Round: biggest hole at the bell wins; if you're swallowed you respawn small. Rush: a 1:30 round where food regrows fast and quick chains of swallows multiply what you gain, up to ×2 (the bar shows how long until your chain breaks). Endless: one life, see how big you get. Daily: one 2:30 round on today's city, with the same rivals and a condition of the day (rush hour, roadworks, big rivals…) for everyone; it changes at midnight.</p>
       <p>${isTouch ? '' : 'P or Esc pauses, M mutes.'}</p></div>`;
   }
 }
@@ -231,7 +232,7 @@ function startRound() {
   const daily = S.mode === 'daily' ? dailySpec() : null;
   sim = daily
     ? new Sim({ mode: 'timed', diff: 'normal', map: daily.map, seed: daily.seed, rim: cos.color, traffic: daily.cond.traffic, diffOver: daily.cond.diffOver, bigRivals: daily.cond.bigRivals })
-    : new Sim({ mode: S.mode === 'teams' ? 'timed' : S.mode, teams: S.mode === 'teams', diff: S.diff, map: S.map, rim: cos.color });
+    : new Sim({ mode: S.mode === 'teams' || S.mode === 'rush' ? 'timed' : S.mode, teams: S.mode === 'teams', rush: S.mode === 'rush', diff: S.diff, map: S.map, rim: cos.color });
   const myTeam = sim.teams ? sim.teams[0] : null;
   round_present = new Set(sim.objects.map((o) => o.type));
   R.setSim(sim);
@@ -241,9 +242,11 @@ function startRound() {
   $('btnDash').classList.toggle('hidden', !isTouch);
   $('timer').classList.toggle('low', false);
   $('timer').classList.toggle('up', sim.mode !== 'timed');
+  $('chain').classList.toggle('hidden', !sim.rush);
   $('timer').innerHTML = sim.mode === 'timed' ? fmtTime(sim.timeLeft) : '<small>ALIVE</small>0:00';
   const hint = $('hint');
   if (myTeam) hint.innerHTML = `You're on <b style="color:${myTeam.color}">${myTeam.name}</b>. Swallow anything smaller, and rival-coloured holes — your team shares every bite.`;
+  else if (sim.rush) hint.innerHTML = 'Rush: 90 seconds. Keep swallowing without a break to build your chain, up to <b>×2</b> on everything you eat.';
   else hint.innerHTML = isTouch ? 'Drag anywhere to steer · swallow anything smaller than your hole' : 'Point the mouse (or WASD) to steer · swallow anything smaller than your hole';
   hint.classList.remove('hidden');
   round.hintT = S.hintSeen ? 4 : 7;
@@ -277,7 +280,7 @@ function endRound() {
   if (teams) {
     if (place === 1) { S.stats.teamWins = (S.stats.teamWins || 0) + 1; unlock('teamwin'); if (mates.every((h) => h.pts <= p.pts)) unlock('carry'); }
   } else {
-    if (timed && rank === 1) { S.stats.wins++; unlock('win'); if (sim.diffKey === 'hard') unlock('winHard'); }
+    if (timed && rank === 1) { S.stats.wins++; unlock('win'); if (sim.diffKey === 'hard') unlock('winHard'); if (sim.rush) unlock('rushwin'); }
     if (timed && rank <= 3 && round.patched === 0) unlock('getaway');
   }
   const surv = sim.t;
@@ -292,7 +295,7 @@ function endRound() {
     unlock('daily');
     if (D.streak >= 3) unlock('streak3');
   } else {
-    const key = bestKey(teams ? 'teams' : sim.mode, sim.diffKey, sim.map);
+    const key = bestKey(teams ? 'teams' : sim.rush ? 'rush' : sim.mode, sim.diffKey, sim.map);
     const prev = S.best[key];
     if (teams) {
       const pts = Math.round(p.pts);
@@ -337,7 +340,7 @@ function endRound() {
     <div><b>${eaten}</b>things swallowed</div>
     <div><b>${rivals}</b>rivals swallowed</div>
     <div><b>${timed ? '#' + rank : fmtTime(surv)}</b>${timed ? 'final rank' : 'survived'}</div>
-    <div><b>×${round.bestCombo}</b>best combo</div>
+    <div><b>×${round.bestCombo}</b>${sim.rush ? `best chain (×${rushMult(round.bestCombo).toFixed(1)})` : 'best combo'}</div>
     <div><b>${round.patched}</b>times patched</div>`;
   $('toasts').innerHTML = '';
   $('btnCopy').classList.toggle('hidden', !round.daily);
@@ -379,12 +382,14 @@ function handleEvents() {
       if (S.stats.eaten >= 1000) unlock('thousand');
       if (e.obj.fit > 4) { audio.crunch(); R.shake = Math.min(1.2, R.shake + e.obj.fit * 0.06); }
       // combo: swallows less than 1.2 s apart
-      round.combo = sim.t - round.lastEat < 1.2 ? round.combo + 1 : 1;
+      round.combo = sim.rush ? p.chain : sim.t - round.lastEat < 1.2 ? round.combo + 1 : 1;
       round.lastEat = sim.t;
       round.bestCombo = Math.max(round.bestCombo, round.combo);
       if (round.combo >= 50) unlock('combo50');
       if (e.obj.fit > 2.2) pop(t.label.toUpperCase() + '!', e.obj.fit > 5 ? '#ffd166' : '#ffffff', 1 + Math.min(1, e.obj.fit / 10));
       else if (round.combo > 0 && round.combo % 10 === 0) pop(`COMBO ×${round.combo}`, '#ff8a95', 1.1);
+    } else if (e.k === 'redline') {
+      if (e.hole === p) { unlock('redline'); pop('REDLINE ×2', '#ff4a4a', 1.4); }
     } else if (e.k === 'holeEat') {
       if (e.hole === p) {
         S.stats.rivals++; audio.holeEat(); R.shake = Math.min(1.2, R.shake + 0.5);
@@ -424,6 +429,13 @@ function checkProgress(dt) {
 let boardT = 0;
 function updateHud(dt) {
   const p = sim.player;
+  if (sim.rush) {
+    const ch = $('chain'), m = sim.chainOf(p), left = Math.max(0, RUSH_GAP - (sim.t - (p.chainT ?? -9))) / RUSH_GAP;
+    ch.querySelector('b').textContent = '×' + m.toFixed(1);
+    ch.style.setProperty('--t', m > 1 ? left : 0);
+    ch.style.setProperty('--cc', m >= 2 ? '#ff4a4a' : m >= 1.5 ? '#ff9a3c' : '#ffd166');
+    ch.classList.toggle('full', m >= 2);
+  }
   if (sim.mode === 'timed') { $('timer').textContent = fmtTime(sim.timeLeft); $('timer').classList.toggle('low', sim.timeLeft <= 10); }
   else $('timer').innerHTML = '<small>ALIVE</small>' + fmtTime(sim.t);
   boardT -= dt;
