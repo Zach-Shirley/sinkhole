@@ -92,7 +92,17 @@ TYPES.forEach((t, i) => {
 
 export const FIT_RATIO = 0.95; // object fits if fit < r * FIT_RATIO
 export const START_R = 1.5;
-export const MAX_R = 46;
+// Growth: up to SOFT_R the radius follows area (r ~ area^0.5). Past it there is no cap any more: the radius
+// grows faster (r ~ area^(GROW_EXP/2)), so a hole that keeps eating can swell to 200 m and beyond and
+// fill the town wall to wall, which wins the round (see FILL).
+export const SOFT_R = 46;
+export const GROW_EXP = 1.5;
+export const MAX_R = 1e4;
+export const a2r = (area) => { const a = Math.sqrt(area / Math.PI); return a <= SOFT_R ? a : SOFT_R * Math.pow(a / SOFT_R, GROW_EXP); };
+export const r2a = (r) => { const a = r <= SOFT_R ? r : SOFT_R * Math.pow(r / SOFT_R, 1 / GROW_EXP); return Math.PI * a * a; };
+// regrowth waits while a hole sits on the spot, but only out to this distance from the hole's centre,
+// so a huge hole still gets fresh things popping up (and falling in) across most of its mouth
+export const REGROW_BLOCK_R = 16;
 export const CELL = 8;
 const GN = Math.ceil(SIZE / CELL);
 
@@ -129,7 +139,7 @@ export const rushMult = (chain) => 1 + Math.min(1, Math.max(0, chain - 1) / RUSH
 export const GRACE = 15, SMALL_R = 4, SMALL_BONUS = 1.2;
 
 export const speedOf = (r) => 10 + 0.7 * Math.sqrt(r);
-export const pitDepth = (r) => 3 + r * 2.2;
+export const pitDepth = (r) => 3 + Math.min(r, 46) * 2.2 + Math.max(0, r - 46) * 0.8;
 
 export class Sim {
   constructor(opts = {}) {
@@ -557,8 +567,8 @@ export class Sim {
   }
 
   // ---------- holes ----------
-  setR(h, r) { h.r = r; h.area = Math.PI * r * r; h.peak = Math.max(h.peak || 0, r); }
-  targetR(h) { return Math.min(MAX_R, Math.sqrt(h.area / Math.PI)); }
+  setR(h, r) { h.r = r; h.area = r2a(r); h.peak = Math.max(h.peak || 0, r); }
+  targetR(h) { return Math.min(MAX_R, a2r(h.area)); }
 
   addHole({ name, player = false, rim = '#8d99a6', skill = 0.5, aggr = 0.4 }) {
     const h = {
@@ -677,6 +687,12 @@ export class Sim {
       this.swallowObjects(h);
     }
     this.holeFights();
+    // a hole that reaches all four edges of the map at once has swallowed the town: it wins
+    for (const h of this.holes) {
+      if (h.alive && h.x - h.r <= -HALF && h.x + h.r >= HALF && h.z - h.r <= -HALF && h.z + h.r >= HALF) {
+        this.filler = h; this.events.push({ k: 'fill', hole: h }); this.finish('fill'); return;
+      }
+    }
     this.updateFalling(dt);
     this.updateCrews(dt);
     this.regrow(dt);
@@ -918,7 +934,7 @@ export class Sim {
       for (const h of this.holes) {
         if (!h.alive) continue;
         const d = Math.hypot(h.x - o.x, h.z - o.z);
-        if (d < h.r + o.fit + 3) { clear = false; break; }
+        if (d < Math.min(h.r, REGROW_BLOCK_R) + o.fit + 3) { clear = false; break; }
       }
       if (!clear) { o.respawnAt = this.t + 2; keep.push(o); continue; }
       o.state = 3; o.grow = 0; o.y = 0; o.vy = 0; o.tilt = 0; this.goneCount--;
@@ -997,8 +1013,9 @@ export class Sim {
     for (const c of this.crews) {
       c.life -= dt; c.immune -= dt;
       let tgt = c.target;
-      if (c.state === 'chase' && (!tgt || !tgt.alive)) {
-        tgt = c.target = this.leader && this.leader.alive && this.leader.r >= 3.5 ? this.leader : null;
+      if (c.state === 'chase' && (!tgt || !tgt.alive || tgt.r > SOFT_R)) {
+        const nb = this.board.find((h) => h.alive && h.r <= SOFT_R);
+        tgt = c.target = nb && nb.r >= 3.5 ? nb : null;
         if (!tgt) c.state = 'leave';
       }
       if (c.life <= 0 && c.state === 'chase') c.state = 'leave';
@@ -1019,7 +1036,7 @@ export class Sim {
       // patch any hole it rolls over
       if (c.state === 'chase' && c.immune <= 0) {
         for (const h of this.holes) {
-          if (!h.alive) continue;
+          if (!h.alive || h.r > SOFT_R) continue;
           const d = Math.hypot(h.x - c.x, h.z - c.z);
           if (d < h.r + 0.8) {
             const before = h.area;
@@ -1042,7 +1059,8 @@ export class Sim {
   }
 
   spawnCrew() {
-    const tgt = this.leader;
+    // crews go after the biggest hole they can still patch; past SOFT_R (92 m across) a hole is beyond them
+    const tgt = this.board.find((h) => h.alive && h.r <= SOFT_R) || null;
     if (!tgt || !tgt.alive || tgt.r < 3.5) return;
     // start on a road at the map edge far from target
     let best = null, bd = -1;

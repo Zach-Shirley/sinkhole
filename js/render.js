@@ -1,6 +1,6 @@
 // Sinkhole.io — Three.js renderer. Holes are real: the ground is stencil-masked, so swallowed things drop into a pit.
 import * as THREE from './vendor/three.min.js';
-import { TYPES, T, SIZE, HALF, N, BLOCK, ROAD, SW, roadCenter, blockOrigin, pitDepth } from './sim.js';
+import { TYPES, T, SIZE, HALF, N, BLOCK, ROAD, SW, roadCenter, blockOrigin, pitDepth, SOFT_R } from './sim.js';
 
 const C = (hex) => new THREE.Color(hex);
 
@@ -426,7 +426,7 @@ export class Renderer {
     this.bg = C('#9fc3d8');
     this.scene.background = this.bg;
     this.scene.fog = new THREE.Fog(this.bg, 120, 420);
-    this.camera = new THREE.PerspectiveCamera(48, 1, 0.5, 1200);
+    this.camera = new THREE.PerspectiveCamera(48, 1, 0.5, 2400);
     const hemi = new THREE.HemisphereLight('#eaf2ff', '#6e5d4c', 1.35);
     this.scene.add(hemi);
     const sun = new THREE.DirectionalLight('#fff4e0', 1.9);
@@ -897,7 +897,8 @@ export class Renderer {
     const r = Math.max(1.5, p.alive ? p.r : 2);
     const aspect = this.camera.aspect || 1;
     const portrait = Math.max(1, Math.pow(0.95 / aspect, 0.75));
-    const dist = (20 + r * 6) * portrait * this.zoom;
+    // past SOFT_R the camera pulls back more slowly, so a map-sized hole still frames the whole town
+    const dist = (20 + Math.min(r, SOFT_R) * 6 + Math.max(0, r - SOFT_R) * 2.2) * portrait * this.zoom;
     const pitch = 1.15; // ~66 degrees
     const tx = view.x, tz = view.z;
     const want = this.tmpV.set(tx, Math.sin(pitch) * dist, tz + Math.cos(pitch) * dist);

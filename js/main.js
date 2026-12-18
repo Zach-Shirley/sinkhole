@@ -316,7 +316,11 @@ function endRound() {
   audio.bell();
   $('hud').classList.add('hidden');
   $('over').classList.remove('hidden');
-  if (teams) {
+  const filled = sim.endReason === 'fill' ? sim.filler : null;
+  if (filled && !teams) {
+    $('overTitle').textContent = filled === p ? '🌍 Wall to wall! You swallowed the whole town' : `${filled.name} swallowed the whole town`;
+    $('overSub').textContent = filled === p ? `Your hole reached all four edges of the map after ${fmtTime(surv)}.` : `It reached all four edges of the map at ${fmtSize(filled.r)}.`;
+  } else if (teams) {
     const win = sim.teamBoard[0];
     $('overTitle').textContent = place === 1 ? `🏆 ${myT.name} team wins!` : `${myT.name} team finished ${place === 2 ? '2nd' : '3rd'}`;
     $('overSub').textContent = `${myT.name} banked ${Math.round(myT.score).toLocaleString()} pts` + (place === 1 ? `, ahead of ${sim.teamBoard[1].name} (${Math.round(sim.teamBoard[1].score).toLocaleString()}).` : `; ${win.name} won with ${Math.round(win.score).toLocaleString()}.`);
@@ -389,6 +393,8 @@ function handleEvents() {
       if (round.combo >= 50) unlock('combo50');
       if (e.obj.fit > 2.2) pop(t.label.toUpperCase() + '!', e.obj.fit > 5 ? '#ffd166' : '#ffffff', 1 + Math.min(1, e.obj.fit / 10));
       else if (round.combo > 0 && round.combo % 10 === 0) pop(`COMBO ×${round.combo}`, '#ff8a95', 1.1);
+    } else if (e.k === 'fill') {
+      if (e.hole === p) { unlock('fill'); pop('WALL TO WALL!', '#fff4c2', 1.8); }
     } else if (e.k === 'redline') {
       if (e.hole === p) { unlock('redline'); pop('REDLINE ×2', '#ff4a4a', 1.4); }
     } else if (e.k === 'holeEat') {
@@ -422,6 +428,8 @@ function checkProgress(dt) {
   if (d >= 10) unlock('size10');
   if (d >= 25) unlock('size25');
   if (d >= 50) unlock('size50');
+  if (d >= 100) unlock('size100');
+  if (d >= 200) unlock('size200');
   if (sim.leader === p && sim.t > 5) unlock('leader');
   if (sim.mode === 'endless' && sim.t >= 300) unlock('endless5');
 }
@@ -505,7 +513,10 @@ function drawMinimap(w, h) {
   for (const c of sim.crews) ctx2.fillRect(x0 + m(c.x) - 2.5, y0 + m(c.z) - 2.5, 5, 5);
   if (p.alive) {
     ctx2.strokeStyle = '#fff'; ctx2.lineWidth = 2; ctx2.fillStyle = '#d63a46';
-    ctx2.beginPath(); ctx2.arc(x0 + m(p.x), y0 + m(p.z), Math.max(3, p.r / (2 * HALF) * size * 1.6), 0, 6.283); ctx2.fill(); ctx2.stroke();
+    // small holes are drawn 1.6x so they show; a big one at true scale and see-through, so rivals inside it stay visible
+    const pr = p.r < 20 ? p.r * 1.6 : p.r + 12;
+    ctx2.beginPath(); ctx2.arc(x0 + m(p.x), y0 + m(p.z), Math.max(3, pr / (2 * HALF) * size), 0, 6.283);
+    ctx2.globalAlpha = p.r > 20 ? 0.45 : 0.85; ctx2.fill(); ctx2.globalAlpha = 0.85; ctx2.stroke();
   }
   ctx2.restore();
 }

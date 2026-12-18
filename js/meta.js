@@ -16,6 +16,9 @@ export const ACH = [
   { id: 'size10', name: 'Big Dig', desc: 'Grow to 10 m across.' },
   { id: 'size25', name: 'Crater', desc: 'Grow to 25 m across.' },
   { id: 'size50', name: 'Mega Pit', desc: 'Grow to 50 m across.' },
+  { id: 'size100', name: 'Century Pit', desc: 'Grow to 100 m across.' },
+  { id: 'size200', name: 'Landslide', desc: 'Grow to 200 m across.' },
+  { id: 'fill', name: 'Wall to Wall', desc: 'Grow until your hole touches all four edges of the map at once.' },
   { id: 'decoy', name: 'Decoy', desc: 'Lead a road crew chasing you over a rival, so it patches them instead.' },
   { id: 'trees', name: 'Deforestation', desc: 'Swallow 25 trees in one round.' },
   { id: 'jam', name: 'Traffic Jam', desc: 'Swallow 10 cars or vans within 10 seconds.' },
@@ -61,6 +64,7 @@ export const COS = [
   { id: 'captain', name: 'Captain', color: '#4fe0ff', glow: true, pulse: true, ach: 'carry' },
   { id: 'nitro', name: 'Nitro', color: '#38f0ff', glow: true, pulse: true, ach: 'rushwin' },
   { id: 'redline', name: 'Redline', color: '#ff2a2a', glow: true, ach: 'redline' },
+  { id: 'eclipse', name: 'Eclipse', color: '#fff4c2', glow: true, pulse: true, ach: 'fill' },
   { id: 'ghost', name: 'Ghost', color: '#ffffff', glow: true, pulse: true, ach: 'thousand' },
   { id: 'rainbow', name: 'Rainbow', color: '#ffffff', glow: true, rainbow: true, ach: 'winHard' },
 ];
