@@ -482,9 +482,12 @@ function pop(text, color, scale = 1) {
   if (round.pops.length > 5) round.pops.shift();
 }
 
-function drawMinimap(w, h) {
+function minimapRect(w, h) {
   const size = w < 520 ? 92 : 128, pad = 10;
-  const x0 = pad, y0 = h - size - pad - (w < 520 ? 70 : 0);
+  return { size, pad, x0: pad, y0: h - size - pad - (w < 520 ? 70 : 0) };
+}
+function drawMinimap(w, h) {
+  const { size, x0, y0 } = minimapRect(w, h);
   ctx2.save();
   ctx2.globalAlpha = 0.85;
   ctx2.fillStyle = 'rgba(22,10,14,0.7)'; ctx2.strokeStyle = 'rgba(255,120,130,0.3)'; ctx2.lineWidth = 1;
@@ -534,8 +537,12 @@ function drawLabels() {
   if (!show) return;
   ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
   const p = sim.player;
-  // HUD panels (board, timer, chain meter, buttons): names that slide under them fade right down
-  if (!(nowT < hudRectsT)) { hudRectsT = nowT + 300; hudRects = ['board', 'timer', 'chain', 'topbtns'].map((id) => $(id)).filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()); }
+  // HUD panels (board, timer, chain meter, buttons, size pill, hints, minimap): names that slide under them fade right down
+  if (!(nowT < hudRectsT)) {
+    hudRectsT = nowT + 300;
+    hudRects = ['board', 'timer', 'chain', 'topbtns', 'sizebar', 'hint', 'crewWarn', 'btnDash', 'respawn'].map((id) => $(id)).filter((e) => e.offsetParent && !e.classList.contains('hidden')).map((e) => e.getBoundingClientRect());
+    const mm = minimapRect(w, h); hudRects.push({ left: mm.x0, right: mm.x0 + mm.size, top: mm.y0, bottom: mm.y0 + mm.size });
+  }
   for (const ho of sim.holes) {
     if (!ho.alive) continue;
     R.project(ho.x, 0, ho.z - ho.r * 1.1, lp);
