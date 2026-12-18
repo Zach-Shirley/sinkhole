@@ -160,7 +160,7 @@ function refreshMenu() {
   }
   if (S.mode === 'rush' && !b) { $('bestLine').textContent = '90 seconds. Swallow things in quick succession to build a chain: up to ×2 on everything you eat.'; return; }
   $('bestLine').textContent = b ? (S.mode !== 'endless'
-    ? `Best (${MAP_NAME[S.map]}, ${S.diff}): ${fmtSize(b.size / 2)} · best finish #${b.rank}`
+    ? `${S.mode === 'rush' ? 'Rush best' : 'Best'} (${MAP_NAME[S.map]}, ${S.diff}): ${fmtSize(b.size / 2)} · best finish #${b.rank}`
     : `Best (${MAP_NAME[S.map]}, ${S.diff}): ${fmtSize(b.size / 2)} · survived ${fmtTime(b.time)}`) : 'Tip: anything smaller than your hole falls in.';
 }
 
