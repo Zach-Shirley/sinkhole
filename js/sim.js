@@ -70,6 +70,18 @@ export const TYPES = [
   { key: 'hangar', w: 20, d: 15, h: 11, label: 'hangar', vm: 1.5 },
   { key: 'aterm', w: 22, d: 15, h: 10, label: 'airport terminal', vm: 1.6 },
   { key: 'airliner', w: 22, d: 24, h: 8, label: 'airliner', vm: 1.6 },
+  // ski town
+  { key: 'snowman', w: 0.9, d: 0.9, h: 1.7, label: 'snowman' },
+  { key: 'skier', w: 0.5, d: 1.7, h: 1.75, label: 'skier' },
+  { key: 'sled', w: 0.7, d: 1.4, h: 0.5, label: 'sled' },
+  { key: 'snowmobile', w: 1.2, d: 2.8, h: 1.3, label: 'snowmobile' },
+  { key: 'pine', w: 2.4, d: 2.4, h: 7, label: 'pine tree', vm: 1.3 },
+  { key: 'gondola', w: 2.4, d: 2.4, h: 2.6, label: 'gondola cabin' },
+  { key: 'groomer', w: 3.2, d: 5.5, h: 3, label: 'piste groomer' },
+  { key: 'chalet', w: 9, d: 8, h: 8, label: 'chalet', vm: 1.3 },
+  { key: 'liftstation', w: 12, d: 10, h: 9, label: 'lift station', vm: 1.4 },
+  { key: 'lodge', w: 20, d: 15, h: 14, label: 'ski lodge', vm: 1.7 },
+  { key: 'skijump', w: 8, d: 24, h: 22, label: 'ski jump', vm: 2.4 },
 ];
 export const T = {};
 TYPES.forEach((t, i) => {
@@ -99,7 +111,7 @@ export const DIFFS = {
   hard: { bots: 36, skill: [0.5, 0.95], aggr: 0.48, crewEvery: 15, crewMax: 3, crewSpeed: 14 },
 };
 // per-map tuning: Harbour Normal ran a little harder than City Normal (Endless bot-player medians ~165 s vs ~200 s, 120 seeds each)
-export const MAPS = ['city', 'harbour', 'fair', 'airport'];
+export const MAPS = ['city', 'harbour', 'fair', 'airport', 'ski'];
 export const MAP_TUNE = { harbour: { normal: { aggr: 0.42 } } };
 export const ROUND_TIME = 150;
 // Teams mode: three sides; teammates can't swallow each other, every bite banks points for the side
@@ -239,6 +251,15 @@ export class Sim {
         else if (j === 4 && i === 3) kind = 'atc';
         else if (j >= 3) kind = r < 0.35 ? 'cargo' : r < 0.5 ? 'heliport' : r < 0.7 ? 'hangar' : r < 0.85 ? 'hotel' : 'parking';
         else kind = r < 0.45 ? 'parking' : r < 0.65 ? 'hotel' : r < 0.8 ? 'park' : r < 0.9 ? 'commercial' : 'residential';
+      } else if (this.map === 'ski') {
+        // the mountain in the north: pistes, a ski jump, lift stations and lodges at the foot; the village below
+        const r = R();
+        if (j === 0 && i === 3) kind = 'skijump';
+        else if (j === 0 && (i === 1 || i === 6)) kind = 'liftbase';
+        else if (j <= 1) kind = 'piste';
+        else if (j === 2) kind = i === 3 || i === 4 ? 'lodge' : i === 1 || i === 6 ? 'liftbase' : 'piste';
+        else if (j <= 5) kind = r < 0.45 ? 'chalets' : r < 0.65 ? 'village' : r < 0.78 ? 'rink' : r < 0.9 ? 'parking' : 'forest';
+        else kind = r < 0.45 ? 'chalets' : r < 0.72 ? 'hotel' : r < 0.86 ? 'parking' : 'forest';
       }
       const x0 = blockOrigin(i), z0 = blockOrigin(j);
       this.blocks.push({ i, j, x0, z0, kind });
@@ -324,6 +345,19 @@ export class Sim {
         P(T.fuel, ix + 5, iz + L / 2, 0); P(T.stairs, ix + 12, iz + 6, 0); if (R() < 0.5) P(T.jet, ix + 17, iz + 16, Math.PI);
       } else if (b.kind === 'cargo') {
         for (let row = 0; row < 2; row++) for (let k = 0; k < 7; k++) if (R() < 0.7) P(T.container, ix + 1.7 + k * 3.6, iz + 3.5 + row * 7, 0);
+      } else if (b.kind === 'skijump') {
+        P(T.skijump, ix + L / 2, iz + L / 2, 0);
+      } else if (b.kind === 'lodge') {
+        P(T.lodge, ix + L / 2, iz + 9, 0);
+      } else if (b.kind === 'liftbase') {
+        P(T.liftstation, ix + L / 2, iz + 7, 0);
+        for (let k = 0; k < 4; k++) P(T.gondola, ix + 3 + k * 6.2, iz + 19, 0);
+      } else if (b.kind === 'chalets') {
+        for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) if (R() < 0.9) P(T.chalet, ix + lc(a) + (R() - 0.5) * 1.5, iz + lc(c) + (R() - 0.5) * 1.5, rq());
+      } else if (b.kind === 'village') {
+        for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) { const r = R(); P(r < 0.4 ? T.shop : r < 0.7 ? T.chalet : r < 0.85 ? T.apt : T.kiosk, ix + lc(a), iz + lc(c), 0); }
+      } else if (b.kind === 'rink') {
+        P(T.fountain, ix + L / 2, iz + L / 2, 0);
       } else if (b.kind === 'market') {
         for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) if (a !== 1 || c !== 1) P(T.kiosk, ix + 4 + a * 8.5, iz + 4 + c * 8.5, 0);
         P(T.fountain, ix + L / 2, iz + L / 2, 0);
@@ -401,6 +435,18 @@ export class Sim {
     for (const b of this.blocks) {
       const ix = b.x0 + SW, iz = b.z0 + SW, L = BLOCK - 2 * SW;
       if (b.kind === 'runway') continue; // open tarmac: no sidewalk, lamps or walkers
+      if (b.kind === 'piste' || b.kind === 'skijump') {
+        // open snow: skiers traverse the slope, a groomer works it, sledders and snowmen at the edges
+        for (let q = 0; q < 7; q++) {
+          const o = P(T.skier, ix + 1 + R() * (L - 2), iz + 1 + R() * (L - 2), 0, true);
+          if (o && R() < 0.8) this.addMover(o, 'x', (R() < 0.5 ? -1 : 1) * (3 + R() * 3), b.x0 + 1, b.x0 + BLOCK - 1, false);
+        }
+        const rndP = (n, type, m = 1) => { for (let q = 0; q < n; q++) P(type, ix + m + R() * (L - 2 * m), iz + m + R() * (L - 2 * m), R() * 6.28, true); };
+        if (b.kind === 'piste') { rndP(8, T.pine, 1.3); rndP(3, T.sled); rndP(2, T.snowman); if (R() < 0.8) rndP(1, T.groomer, 3); rndP(R() < 0.6 ? 2 : 1, T.snowmobile, 2); }
+        else { rndP(4, T.skier); rndP(4, T.pine, 1.3); }
+        continue;
+      }
+      const ski = this.map === 'ski';
       // sidewalk ring items
       for (let e = 0; e < 4; e++) {
         for (let s = 2; s < BLOCK - 1; s += 7.5) {
@@ -409,7 +455,7 @@ export class Sim {
           if (s < 3 || R() < 0.2) P(T.lamp, lx, lz, 0, true);
           const roll = R();
           const [px, pz] = pt(1.4 + R() * 0.6);
-          if (roll < 0.12) P(T.hydrant, px, pz, 0, true);
+          if (roll < 0.12) P(ski && roll < 0.07 ? T.snowman : T.hydrant, px, pz, 0, true);
           else if (roll < 0.22) P(T.bin, px, pz, 0, true);
           else if (roll < 0.32) P(T.bench, px, pz, e < 2 ? 0 : Math.PI / 2, true);
         }
@@ -453,8 +499,14 @@ export class Sim {
       else if (b.kind === 'hangar') { rnd(3, T.tug, 2); rnd(4, T.barrel); rnd(4, T.crate); rnd(3, T.person); rnd(1, T.forklift, 2); }
       else if (b.kind === 'atc') { rnd(4, T.tree, 1.3); rnd(4, T.person); rnd(2, T.car, 2); rnd(4, T.bush); }
       else if (b.kind === 'heliport') { rnd(3, T.person); rnd(3, T.cone); rnd(2, T.barrel); }
-      else if (b.kind === 'hotel') { rnd(4, T.tree, 1.3); rnd(6, T.person); rnd(6, T.bag); rnd(3, T.car, 2); rnd(3, T.bush); }
+      else if (b.kind === 'hotel') { rnd(4, ski ? T.pine : T.tree, 1.3); rnd(6, T.person); rnd(6, T.bag); rnd(3, T.car, 2); rnd(3, T.bush); }
       else if (b.kind === 'cargo') { rnd(8, T.crate); rnd(4, T.forklift, 2); rnd(3, T.bcart, 2); rnd(3, T.person); rnd(1, T.van, 3); }
+      else if (b.kind === 'lodge') { rnd(12, T.person); rnd(6, T.skier); rnd(3, T.bench); rnd(3, T.snowman); rnd(2, T.snowmobile, 2); rnd(3, T.pine, 1.3); }
+      else if (b.kind === 'liftbase') { rnd(8, T.skier); rnd(6, T.person); rnd(2, T.snowmobile, 2); rnd(2, T.bench); rnd(2, T.pine, 1.3); }
+      else if (b.kind === 'chalets') { rnd(5, T.pine, 1.3); rnd(2, T.snowman); rnd(2, T.sled); rnd(2, T.car, 2); rnd(3, T.person); rnd(1, T.snowmobile, 2); }
+      else if (b.kind === 'village') { rnd(3, T.pine, 1.3); rnd(6, T.person); rnd(2, T.skier); rnd(2, T.bench); rnd(2, T.bin); rnd(1, T.kiosk, 2); }
+      else if (b.kind === 'rink') { rnd(14, T.person); rnd(3, T.bench); rnd(3, T.snowman); rnd(2, T.kiosk, 2); rnd(4, T.pine, 1.3); }
+      else if (b.kind === 'forest') { rnd(18, T.pine, 1.3); rnd(3, T.snowman); rnd(3, T.sled); rnd(4, T.person); }
       else if (b.kind === 'market') { rnd(16, T.person); rnd(6, T.crate); rnd(4, T.barrel); rnd(4, T.bench); rnd(3, T.bin); rnd(2, T.tree, 1.3); }
     }
   }

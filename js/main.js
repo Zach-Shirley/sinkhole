@@ -133,7 +133,7 @@ const TIERS = ['bench', 'stall', 'tree', 'forklift', 'car', 'van', 'lighthouse',
   .map((k) => { const t = TYPES[T[k]]; return { id: t.id, label: t.label, r: t.fit / FIT_RATIO + 0.02 }; }).sort((a, b) => a.r - b.r);
 // city keeps the original keys so old saves' bests still show
 const bestKey = (mode, diff, map) => mode + ':' + diff + (map === 'city' ? '' : ':' + map);
-const MAP_NAME = { city: 'City', harbour: 'Harbour', fair: 'Funfair', airport: 'Airport' };
+const MAP_NAME = { city: 'City', harbour: 'Harbour', fair: 'Funfair', airport: 'Airport', ski: 'Ski Town' };
 const fmtSize = (r) => (r * 2).toFixed(r * 2 < 10 ? 1 : 0) + ' m';
 const fmtTime = (t) => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 

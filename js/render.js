@@ -305,6 +305,56 @@ function buildTypes() {
     base: merge([box(22.6, 0.5, 15.6, 0, 7, 0, '#e9e4d8'), box(15, 2.6, 9, 0, 7.5, -1, '#9fc3d8'), box(15.4, 0.3, 9.4, 0, 10.1, -1, '#e9e4d8'), box(22, 0.3, 3.5, 0, 3.4, 9.2, '#e9e4d8'),
       box(0.3, 3.4, 0.3, -10.5, 0, 10.7, '#555'), box(0.3, 3.4, 0.3, 10.5, 0, 10.7, '#555'), box(9, 1.2, 0.2, 0, 5.6, 7.56, '#0f766e')]),
     tex: true, palette: ['#dfe9f0', '#e6e2d8'] };
+
+  // ---- ski town ----
+  // four-sided roof stretched to a w x d footprint, with a snow cap
+  const roof = (w, d, h, y, hex, snow = true) => {
+    const out = [];
+    const g = new THREE.ConeGeometry(Math.SQRT1_2, h, 4, 1); g.rotateY(Math.PI / 4); g.scale(w + 1.2, 1, d + 1.2); g.translate(0, y + h / 2, 0); out.push(colored(g, hex));
+    if (snow) { const c = new THREE.ConeGeometry(Math.SQRT1_2, h * 0.55, 4, 1); c.rotateY(Math.PI / 4); c.scale((w + 1.2) * 0.58, 1, (d + 1.2) * 0.58); c.translate(0, y + h * 0.45 + h * 0.275 + 0.05, 0); out.push(colored(c, '#f7fbff')); }
+    return out;
+  };
+  D.snowman = { base: merge([ball(0.45, 0, 0.42, 0, '#f7fbff', 1), ball(0.33, 0, 1.0, 0, '#f7fbff', 1), ball(0.24, 0, 1.42, 0, '#f7fbff', 1), cone(0.05, 0.3, 0, 1.4, 0.2, '#f08a24', 5),
+    cyl(0.17, 0.17, 0.22, 0, 1.6, 0, '#222', 8), cyl(0.26, 0.26, 0.03, 0, 1.6, 0, '#222', 8)]), tint: merge([box(0.5, 0.1, 0.5, 0, 1.18, 0, '#ffffff')]), palette: ['#d2242b', '#2563eb', '#16a34a', '#f59e0b'] };
+  D.skier = { tint: merge([box(0.48, 0.62, 0.32, 0, 0.78, 0, '#ffffff'), box(0.32, 0.12, 0.32, 0, 1.72, 0, '#ffffff')]),
+    base: merge([box(0.2, 0.7, 0.26, -0.12, 0.08, 0, '#2f3a4e'), box(0.2, 0.7, 0.26, 0.12, 0.08, 0, '#2f3a4e'), box(0.3, 0.3, 0.3, 0, 1.42, 0, '#e8b48a'), box(0.3, 0.08, 0.1, 0, 1.5, 0.14, '#222'),
+      box(0.1, 0.05, 1.7, -0.13, 0, 0, '#e5484d'), box(0.1, 0.05, 1.7, 0.13, 0, 0, '#e5484d'), strut(-0.35, 0, -0.3, -0.3, 1.0, 0.1, 0.04, '#888'), strut(0.35, 0, -0.3, 0.3, 1.0, 0.1, 0.04, '#888')]),
+    palette: ['#e5484d', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6', '#ec4899', '#111827'] };
+  D.sled = { tint: merge([box(0.62, 0.16, 1.3, 0, 0.22, 0, '#ffffff'), box(0.62, 0.2, 0.12, 0, 0.3, 0.62, '#ffffff')]),
+    base: merge([box(0.06, 0.08, 1.4, -0.26, 0, 0, '#555'), box(0.06, 0.08, 1.4, 0.26, 0, 0, '#555'), box(0.06, 0.22, 0.06, -0.26, 0.05, -0.4, '#555'), box(0.06, 0.22, 0.06, 0.26, 0.05, -0.4, '#555')]),
+    palette: ['#d2242b', '#2563eb', '#16a34a', '#9a6a3c'] };
+  D.snowmobile = { tint: merge([box(1.0, 0.55, 1.6, 0, 0.35, 0.4, '#ffffff'), box(0.9, 0.35, 0.8, 0, 0.35, 1.3, '#ffffff')]),
+    base: merge([box(0.6, 0.3, 1.0, 0, 0.9, -0.2, '#1d1d1d'), box(1.0, 0.35, 1.3, 0, 0.1, -0.7, '#2b2b2b'), box(0.12, 0.06, 1.0, 0.45, 0, 1.0, '#555'), box(0.12, 0.06, 1.0, -0.45, 0, 1.0, '#555'), box(0.8, 0.35, 0.05, 0, 0.95, 0.9, '#9fc3d8')]),
+    palette: ['#d2242b', '#f2c94c', '#2563eb', '#16a34a', '#111827'] };
+  D.pine = { tint: merge([cone(1.3, 2.6, 0, 1.0, 0, '#ffffff', 7), cone(1.0, 2.3, 0, 2.8, 0, '#ffffff', 7), cone(0.7, 2.1, 0, 4.4, 0, '#ffffff', 7)]),
+    base: merge([cyl(0.16, 0.22, 1.2, 0, 0, 0, '#6b4a2f', 6), cone(0.62, 0.9, 0, 2.75, 0, '#f7fbff', 7), cone(0.4, 0.75, 0, 4.35, 0, '#f7fbff', 7), cone(0.25, 0.75, 0, 5.85, 0, '#f7fbff', 7)]),
+    palette: ['#2f5d3a', '#356b41', '#2a5233', '#3d7347'] };
+  D.gondola = { tint: merge([box(2.2, 1.9, 2.2, 0, 0.1, 0, '#ffffff')]),
+    base: merge([box(2.24, 0.8, 2.24, 0, 0.95, 0, '#26313f'), box(2.0, 0.2, 2.0, 0, 2.0, 0, '#d9d4c8'), box(0.12, 0.6, 0.12, 0, 2.2, 0, '#555'), box(0.6, 0.1, 0.3, 0, 2.5, 0, '#555')]),
+    palette: ['#d2242b', '#f2c94c', '#2563eb', '#f4f4f4', '#16a34a'] };
+  D.groomer = { tint: merge([box(2.4, 1.3, 2.4, 0, 1.2, 0.6, '#ffffff'), box(3.0, 0.4, 0.4, 0, 0.3, 2.55, '#ffffff')]),
+    base: merge([box(0.8, 1.0, 5.0, 1.15, 0, -0.2, '#1d1d1d'), box(0.8, 1.0, 5.0, -1.15, 0, -0.2, '#1d1d1d'), box(2.2, 0.8, 1.6, 0, 1.0, -1.6, '#3a3f46'), box(2.2, 0.75, 0.06, 0, 1.8, 1.82, '#26313f'), box(0.4, 0.2, 0.2, 0.6, 2.5, 0.6, '#f59e0b')]),
+    palette: ['#d2242b', '#f2c94c', '#f4f4f4'] };
+  D.chalet = { tint: walls(8, 4.2, 7, '#ffffff', 3, 4.2),
+    base: merge([...roof(8, 7, 3.6, 4.2, '#5a3b26'), box(8.6, 0.25, 1.4, 0, 2.8, 4.1, '#7a5536'), box(8.6, 0.8, 0.08, 0, 3.05, 4.8, '#7a5536'), box(1.3, 2.2, 0.1, 0, 0, 3.52, '#4a3020'), box(0.7, 2.2, 0.7, 2.6, 6.3, -1.4, '#8a8580')]),
+    tex: true, palette: ['#b98a5e', '#a8784c', '#c99b6d', '#d8c3a5', '#9c6b43'] };
+  D.liftstation = { tint: walls(11, 5.5, 8, '#ffffff', 3, 4),
+    base: merge([...roof(11, 8, 3, 5.5, '#3a3f46'), cyl(2.2, 2.2, 0.5, 0, 2.6, 4.8, '#9aa0a6', 16), box(1.2, 9, 1.2, -3.5, 0, 4.5, '#6b7280'), box(1.2, 9, 1.2, 3.5, 0, 4.5, '#6b7280'), box(8.4, 0.6, 1.2, 0, 8.4, 4.5, '#6b7280'), box(6, 0.4, 2, 0, 0, 6, '#d9d4c8')]),
+    tex: true, palette: ['#d6cfc2', '#c9b79c', '#e6e2d8'] };
+  D.lodge = { tint: merge([walls(20, 8, 13, '#ffffff', 3, 4)]),
+    base: merge([...roof(20, 13, 6, 8, '#4a3020'), box(20.6, 0.4, 3, 0, 3.6, 7.6, '#7a5536'), box(20.6, 1.0, 0.12, 0, 4, 9.05, '#7a5536'), box(1.6, 8, 1.6, 7.5, 8, -2, '#8a8580'), box(4, 3, 0.12, 0, 0, 6.53, '#3d6a8c'),
+      ...[-9, -3, 3, 9].map((x) => box(0.3, 3.6, 0.3, x, 0, 8.9, '#5a3b26'))]),
+    tex: true, palette: ['#b98a5e', '#a8784c', '#c9b79c'] };
+  D.skijump = (() => {
+    // in-run on trestles down the south slope, take-off lip, judges' tower at the top
+    const prof = (z) => z < 6 ? 3 + 17 * Math.pow((6 - z) / 18, 1.3) : 3 - (z - 6) * 0.4;
+    const base = [], tint = [];
+    for (let z = -12; z < 10; z += 2) tint.push(strut(0, prof(z), z, 0, prof(z + 2), z + 2, 2.6, '#ffffff'));
+    for (let z = -11; z <= 6; z += 3) { base.push(box(0.4, prof(z), 0.4, -1.2, 0, z, '#6b7280'), box(0.4, prof(z), 0.4, 1.2, 0, z, '#6b7280')); }
+    for (let z = -12; z < 10; z += 2) base.push(strut(-1.45, prof(z) + 0.5, z, -1.45, prof(z + 2) + 0.5, z + 2, 0.12, '#d2242b'), strut(1.45, prof(z) + 0.5, z, 1.45, prof(z + 2) + 0.5, z + 2, 0.12, '#d2242b'));
+    base.push(box(4, 3, 4, 0, 20, -12, '#d9d4c8'), box(4.4, 0.4, 4.4, 0, 23, -12, '#3a3f46'), box(0.1, 2.5, 0.1, 0, 23.4, -12, '#333'), box(1.2, 0.7, 0.05, 0.6, 25.2, -12, '#2563eb'));
+    return { tint: merge(tint), base: merge(base), palette: ['#f4f4f4', '#e9f2fb'] };
+  })();
   return D;
 }
 
@@ -610,6 +660,8 @@ export class Renderer {
     Q(-HALF - 3, -HALF - 3, HALF + 3, HALF + 3, '#8d8a80');
     Q(-HALF, -HALF, HALF, HALF, '#50545b');
     if (sim.map === 'fair') Q(-HALF - 3, -HALF - 3, HALF + 3, HALF + 3, '#d8c7a4');
+    const ski = sim.map === 'ski';
+    if (ski) { Q(-O, -O, O, O, '#e8eef3'); Q(-HALF - 3, -HALF - 3, HALF + 3, HALF + 3, '#dfe6ec'); Q(-HALF, -HALF, HALF, HALF, '#5d6268'); }
     const air = sim.map === 'airport';
     if (sim.map === 'harbour') {
       // the sea along the south edge, with a stone quay
@@ -620,12 +672,21 @@ export class Renderer {
     const kindCol = { residential: '#86b45e', commercial: '#b5aea2', downtown: '#c8c1b4', park: '#74ab52', parking: '#5a5e65',
       docks: '#a19e96', drydock: '#6d777d', terminal: '#c9c3b8', warehouse: '#97938b', boatyard: '#9aa0a3', market: '#cdb99a',
       castle: '#cfd9c0', plaza: '#e3d2b0', ferris: '#cbbfa8', coaster: '#9fbf7a', carousel: '#e3c9b0', droptower: '#c9bfae', midway: '#e0c8a0', picnic: '#79b058', resort: '#b9c7a8',
-      runway: '#3d4146', gate: '#8a8e93', apron: '#8a8e93', aterm: '#c9c3b8', hangar: '#8f9296', atc: '#86b45e', heliport: '#6d7c6a', hotel: '#b9c7a8', cargo: '#97938b' };
+      runway: '#3d4146', gate: '#8a8e93', apron: '#8a8e93', aterm: '#c9c3b8', hangar: '#8f9296', atc: '#86b45e', heliport: '#6d7c6a', hotel: '#b9c7a8', cargo: '#97938b',
+      piste: '#f1f5f9', skijump: '#eef3f8', lodge: '#e4e9ee', liftbase: '#e4e9ee', chalets: '#e9eef2', village: '#d9dde1', rink: '#e9eef2', forest: '#e3eaee' };
     for (const b of sim.blocks) {
-      Q(b.x0, b.z0, b.x0 + BLOCK, b.z0 + BLOCK, '#bdb7ac');
-      Q(b.x0 + 0.25, b.z0 + 0.25, b.x0 + BLOCK - 0.25, b.z0 + BLOCK - 0.25, '#c9c3b8');
+      Q(b.x0, b.z0, b.x0 + BLOCK, b.z0 + BLOCK, ski ? '#cfd6dc' : '#bdb7ac');
+      Q(b.x0 + 0.25, b.z0 + 0.25, b.x0 + BLOCK - 0.25, b.z0 + BLOCK - 0.25, ski ? '#dde3e8' : '#c9c3b8');
       const ix = b.x0 + SW, iz = b.z0 + SW, L = BLOCK - 2 * SW;
       Q(ix, iz, ix + L, iz + L, kindCol[b.kind]);
+      if (b.kind === 'piste' || b.kind === 'skijump') {
+        // open snow right to the kerb, with groomed corduroy lines and a few ski tracks
+        Q(b.x0, b.z0, b.x0 + BLOCK, b.z0 + BLOCK, kindCol[b.kind]);
+        for (let k = 1; k < 10; k++) Q(b.x0, b.z0 + k * 3 - 0.05, b.x0 + BLOCK, b.z0 + k * 3 + 0.05, '#e3e9ef');
+      } else if (b.kind === 'rink') {
+        Q(ix + 2, iz + 2, ix + L - 2, iz + L - 2, '#9fc9e0'); Q(ix + 2.6, iz + 2.6, ix + L - 2.6, iz + L - 2.6, '#c9e6f2');
+        Q(ix + L / 2 - 0.1, iz + 2.6, ix + L / 2 + 0.1, iz + L - 2.6, '#e5484d');
+      }
       if (b.kind === 'residential') {
         // driveways + lot lines
         Q(ix + L / 2 - 0.15, iz, ix + L / 2 + 0.15, iz + L, '#77a352');
