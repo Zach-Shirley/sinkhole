@@ -30,6 +30,8 @@ export const ACH = [
   { id: 'ferris', name: 'Big Wheel Keeps on Sinking', desc: 'Swallow a Ferris wheel.' },
   { id: 'daily', name: 'Daily Digger', desc: 'Finish a Daily round.' },
   { id: 'streak3', name: 'Three-Day Dig', desc: 'Play the Daily three days in a row.' },
+  { id: 'teamwin', name: 'Team Effort', desc: 'Win a Teams round.' },
+  { id: 'carry', name: 'Carry the Team', desc: 'Win a Teams round as your team\'s top scorer.' },
 ];
 
 // rim cosmetics
@@ -50,6 +52,8 @@ export const COS = [
   { id: 'candy', name: 'Candy', color: '#ff5fd2', glow: true, ach: 'combo50' },
   { id: 'mint', name: 'Mint Ticket', color: '#3dffa2', glow: true, pulse: true, ach: 'castle' },
   { id: 'sunrise', name: 'Sunrise', color: '#ff9a3c', glow: true, pulse: true, ach: 'streak3' },
+  { id: 'copper', name: 'Copper', color: '#e0874a', glow: true, ach: 'teamwin' },
+  { id: 'captain', name: 'Captain', color: '#4fe0ff', glow: true, pulse: true, ach: 'carry' },
   { id: 'ghost', name: 'Ghost', color: '#ffffff', glow: true, pulse: true, ach: 'thousand' },
   { id: 'rainbow', name: 'Rainbow', color: '#ffffff', glow: true, rainbow: true, ach: 'winHard' },
 ];
@@ -57,7 +61,7 @@ export const COS = [
 function defaults() {
   return {
     ver: 1, ach: {}, cos: 'crimson', mode: 'timed', diff: 'normal', map: 'city', muted: false, name: '',
-    stats: { eaten: 0, rivals: 0, rounds: 0, wins: 0, patched: 0, bestSize: 0, timePlayed: 0 },
+    stats: { eaten: 0, rivals: 0, rounds: 0, wins: 0, teamWins: 0, patched: 0, bestSize: 0, timePlayed: 0 },
     best: {}, // "mode:diff" -> { size, rank, time }
     hintSeen: false,
     daily: { date: '', best: 0, rank: 0, tries: 0, streak: 0, last: '' },

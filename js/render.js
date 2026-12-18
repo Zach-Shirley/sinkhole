@@ -262,6 +262,49 @@ function buildTypes() {
   return D;
 }
 
+// Dissolves (screen-door dither) fragments near the camera->hole line. Mirrors scratch/occl4.mjs cutA().
+// uCutT = (hole x, hole z, hole r); r 0 turns it off. Instances flagged aKeep=1 (falling in) are never cut.
+// a per-build view of a shared type geometry with its own per-instance aKeep flag
+function withKeep(g, keep) {
+  const v = new THREE.BufferGeometry();
+  v.index = g.index;
+  for (const k in g.attributes) v.setAttribute(k, g.attributes[k]);
+  v.setAttribute('aKeep', keep);
+  v.boundingSphere = g.boundingSphere; v.userData.view = true;
+  return v;
+}
+
+function addCutaway(mat, U) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aKeep;\nvarying vec3 vCutW;\nvarying float vCutK;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+  { mat4 cm = modelMatrix;
+  #ifdef USE_INSTANCING
+    cm = modelMatrix * instanceMatrix;
+  #endif
+    vCutW = (cm * vec4(transformed, 1.0)).xyz; vCutK = aKeep; }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uCutCam;\nuniform vec3 uCutT;\nvarying vec3 vCutW;\nvarying float vCutK;')
+      .replace('void main() {', `void main() {
+  if (uCutT.z > 0.0 && vCutK < 0.5) {
+    float r = uCutT.z;
+    vec3 tg = vec3(uCutT.x, 0.0, uCutT.y);
+    vec3 u = normalize(tg - uCutCam);
+    vec3 q = vCutW - uCutCam;
+    float tq = dot(q, u);
+    float d = length(q - tq * u);
+    // widens toward the camera (a cone), so a rooftop right under the camera clears the whole screen edge
+    float Rc = r * 1.15 + 2.5 + 0.3 * max(0.0, distance(uCutCam, tg) - tq);
+    float Rr = r + 0.6 + (Rc - r - 0.6) * smoothstep(1.0, 10.0, vCutW.y);
+    float a = (1.0 - smoothstep(Rr * 0.75, Rr, d)) * smoothstep(0.9, 1.6, vCutW.y) * smoothstep(-r, 1.0 - r, vCutW.z - tg.z);
+    float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (a > ign * 0.96 + 0.02) discard;
+  }`);
+  };
+}
+
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -285,11 +328,15 @@ export class Renderer {
     this.matBase = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.matTint = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.matTex = new THREE.MeshLambertMaterial({ vertexColors: true, map: this.winTex });
+    // cutaway: anything between the camera and your hole dissolves, so towers never hide it or fill the screen
+    this.cutU = { uCutCam: { value: new THREE.Vector3() }, uCutT: { value: new THREE.Vector3(0, 0, 0) } };
+    for (const m of [this.matBase, this.matTint, this.matTex]) addCutaway(m, this.cutU);
     this.cityGroup = null;
     this.tmpM = new THREE.Matrix4(); this.tmpQ = new THREE.Quaternion(); this.tmpQ2 = new THREE.Quaternion();
     this.tmpV = new THREE.Vector3(); this.tmpS = new THREE.Vector3(); this.tmpAx = new THREE.Vector3();
     this.camPos = new THREE.Vector3(0, 40, 30); this.camLook = new THREE.Vector3();
     this.zoom = 1;
+    this.tall = [];
     this.buildHoleMeshes();
     this.buildCrewMeshes();
     this.buildPuffs();
@@ -450,7 +497,7 @@ export class Renderer {
     this.sim = sim;
     if (this.cityGroup) {
       this.scene.remove(this.cityGroup);
-      this.cityGroup.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && o.userData.own) o.geometry.dispose(); });
+      this.cityGroup.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && (o.userData.own || o.geometry.userData.view)) o.geometry.dispose(); });
     }
     const G = new THREE.Group();
     this.cityGroup = G;
@@ -459,6 +506,7 @@ export class Renderer {
     const byType = TYPES.map(() => []);
     for (const o of sim.objects) byType[o.type].push(o);
     this.meshes = [];
+    this.tall = sim.objects.filter((o) => TYPES[o.type].h > 12);
     this.slot = new Int32Array(sim.objects.length);
     const col = new THREE.Color();
     TYPES.forEach((t, ti) => {
@@ -466,12 +514,15 @@ export class Renderer {
       const def = this.defs[t.key];
       const parts = [];
       if (!list.length) { this.meshes.push(parts); return; }
-      if (def.base) parts.push(new THREE.InstancedMesh(def.base, this.matBase, list.length));
+      const keep = new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1);
+      keep.setUsage(THREE.DynamicDrawUsage);
+      if (def.base) parts.push(new THREE.InstancedMesh(withKeep(def.base, keep), this.matBase, list.length));
       if (def.tint) {
-        const m = new THREE.InstancedMesh(def.tint, def.tex ? this.matTex : this.matTint, list.length);
+        const m = new THREE.InstancedMesh(withKeep(def.tint, keep), def.tex ? this.matTex : this.matTint, list.length);
         list.forEach((o, i) => { col.set(def.palette[o.tint % def.palette.length]); m.setColorAt(i, col); });
         parts.push(m);
       }
+      parts.keep = keep;
       for (const p of parts) { p.frustumCulled = false; G.add(p); }
       list.forEach((o, i) => { this.slot[o.id] = i; });
       this.meshes.push(parts);
@@ -607,6 +658,8 @@ export class Renderer {
       sm.setMatrixAt(o.id, M);
       return;
     }
+    const kf = o.state === 1 ? 1 : 0;
+    if (parts.keep.array[i] !== kf) { parts.keep.array[i] = kf; parts.keep.needsUpdate = true; }
     const q = this.tmpQ.setFromAxisAngle(this.tmpV.set(0, 1, 0), o.rot);
     let s = 1, y = 0;
     if (o.state === 1) {
@@ -709,6 +762,14 @@ export class Renderer {
     const pitch = 1.15; // ~66 degrees
     const tx = view.x, tz = view.z;
     const want = this.tmpV.set(tx, Math.sin(pitch) * dist, tz + Math.cos(pitch) * dist);
+    // never park the camera inside a tall building: rise above whatever stands under it
+    let top = 0;
+    for (const o of this.tall) {
+      if (o.state !== 0) continue;
+      const t = TYPES[o.type], e = Math.max(t.w, t.d) / 2 + 4;
+      if (Math.abs(o.x - want.x) < e && Math.abs(o.z - want.z) < e && t.h > top) top = t.h;
+    }
+    if (top + 6 > want.y) want.y = top + 6;
     const k2 = Math.min(1, dt * 6);
     this.camPos.lerp(want, k2);
     this.camLook.x += (tx - this.camLook.x) * Math.min(1, dt * 8);
@@ -720,6 +781,8 @@ export class Renderer {
       this.camera.position.x += (Math.random() - 0.5) * s; this.camera.position.z += (Math.random() - 0.5) * s;
     }
     this.camera.lookAt(this.camLook.x, 0, this.camLook.z);
+    this.cutU.uCutCam.value.copy(this.camera.position);
+    this.cutU.uCutT.value.set(this.camLook.x, this.camLook.z, (view.alive || view.dying > 0) ? Math.max(1.5, view.r) : 0);
     this.scene.fog.near = dist * 1.4; this.scene.fog.far = dist * 4.5 + 150;
     this.renderer.render(this.scene, this.camera);
   }

@@ -7,12 +7,13 @@ Play: https://zach-shirley.github.io/sinkhole/
 ## How it plays
 - **Round (2:30):** biggest hole at the bell wins. If you get swallowed you respawn small.
 - **Endless:** one life. How big can you get?
-- **Daily:** one 2:30 round on today's seeded city or harbour. Everyone gets the same layout, the same rivals and the same condition of the day (rush hour, roadworks, big rivals, packed, or a clear day). Keeps today's best and a day streak.
+- **Teams:** three colour teams (five, six or eight a side by difficulty) in a 2:30 round. Teammates can't swallow each other and bots ignore their own side; every bite banks points for your team, and the team with the most points at the bell wins.
+- **Daily:** one 2:30 round on today's seeded city, harbour or funfair. Everyone gets the same layout, the same rivals and the same condition of the day (rush hour, roadworks, big rivals, packed, or a clear day). Keeps today's best and a day streak.
 - **Maps:** City (downtown skyscrapers), Funfair (game stalls, teacups, carousels, drop towers, roller coasters, Ferris wheels and a fairy-tale castle) and Harbour (old town, market square, warehouses, boatyards, container docks with cranes, dry-docked cargo ships, a ferry terminal and a lighthouse on the quay).
 - **Easy / Normal / Hard:** 18 / 26 / 36 rival holes (bots), with sharper bots and more road crews as it gets harder.
 - **Road crews (the twist):** the city dispatches orange repair trucks along the streets after whoever is in 1st place. A truck patches the first hole it rolls over and shrinks it by a fifth. Lead one over a rival and they get patched instead.
 - **Dash:** a burst of speed that costs a sliver of your size.
-- **Rim styles:** 18 hole rims, most unlocked by the 28 awards.
+- **Rim styles:** 20 hole rims, most unlocked by the 30 awards.
 
 Controls: drag anywhere (touch), point with the mouse or WASD/arrows (desktop). Space/Shift/right-click to dash, P/Esc to pause, M to mute.
 
@@ -20,3 +21,5 @@ Controls: drag anywhere (touch), point with the mouse or WASD/arrows (desktop). 
 Plain ES modules, no build step. Three.js (vendored in `js/vendor/`) renders the city with instancing; holes are real cut-outs (the ground is stencil-masked over each hole, so swallowed things fall into a pit). `js/sim.js` is pure logic and also runs in node for balance simulations.
 
 All rights reserved; source is public to read.
+
+The camera never hides your hole: anything between it and your hole dissolves (a screen-door cutaway in the object shader), and the camera rises above any tall building it would otherwise sit inside.

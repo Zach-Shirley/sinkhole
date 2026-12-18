@@ -90,6 +90,14 @@ export const DIFFS = {
 export const MAPS = ['city', 'harbour', 'fair'];
 export const MAP_TUNE = { harbour: { normal: { aggr: 0.42 } } };
 export const ROUND_TIME = 150;
+// Teams mode: three sides; teammates can't swallow each other, every bite banks points for the side
+// sides of 5 / 6 / 8: small enough that one player moves the team score
+export const TEAM_BOTS = { easy: 14, normal: 17, hard: 23 };
+export const TEAMS = [
+  { id: 'red', name: 'Red', color: '#ff4a4a' },
+  { id: 'blue', name: 'Blue', color: '#3d8bff' },
+  { id: 'gold', name: 'Gold', color: '#ffc21a' },
+];
 export const GRACE = 15, SMALL_R = 4, SMALL_BONUS = 1.2;
 
 export const speedOf = (r) => 10 + 0.7 * Math.sqrt(r);
@@ -119,12 +127,18 @@ export class Sim {
     this.usedNames = new Set();
     this.grid = Array.from({ length: GN * GN }, () => []);
     this.genCity();
-    this.player = this.addHole({ name: opts.name || 'You', player: true, rim: opts.rim || '#c8323c' });
+    if (opts.teams) {
+      const order = [0, 1, 2].sort(() => this.rand() - 0.5);
+      this.teams = order.map((k, i) => ({ ...TEAMS[k], idx: i, score: 0 }));
+    } else this.teams = null;
+    this.player = this.addHole({ name: opts.name || 'You', player: true, rim: this.teams ? this.teams[0].color : (opts.rim || '#c8323c') });
+    if (this.teams) this.player.team = 0;
     this.placeSafe(this.player, true);
     if (opts.autopilot) { this.autopilot = true; this.player.skill = opts.autopilot; this.player.aggr = 0.6; }
-    const nb = opts.bots ?? this.diff.bots;
+    const nb = opts.bots ?? (this.teams ? TEAM_BOTS[this.diffKey] : this.diff.bots);
     for (let i = 0; i < nb; i++) {
       const b = this.addBot();
+      if (this.teams) { b.team = (i + 1) % 3; b.rim = this.teams[b.team].color; }
       if (this.mode === 'endless' || opts.bigRivals) {
         const roll = this.rand();
         const r = roll < 0.6 ? START_R + this.rand() * 1.2 : roll < 0.9 ? 2.5 + this.rand() * 1.5 : 4 + this.rand() * 2;
@@ -421,7 +435,7 @@ export class Sim {
       x: 0, z: 0, vx: 0, vz: 0, r: START_R, area: Math.PI * START_R * START_R, peak: START_R,
       alive: true, dying: 0, eater: null, respawnT: 0, spawnT: 0,
       think: 0, tx: 0, tz: 0, goal: 'food', prey: null, wob: this.rand() * 10,
-      dashT: 0, dashCd: 0, eaten: 0, kills: 0, patched: 0, bornAt: this.t,
+      dashT: 0, dashCd: 0, eaten: 0, kills: 0, patched: 0, bornAt: this.t, team: -1, pts: 0,
     };
     this.holes.push(h);
     return h;
@@ -587,7 +601,7 @@ export class Sim {
     let fx = 0, fz = 0, threat = false, closeThreat = false;
     let prey = null, preyScore = 0;
     for (const o of this.holes) {
-      if (o === h || !o.alive) continue;
+      if (o === h || !o.alive || this.mates(o, h)) continue;
       const d = Math.hypot(o.x - h.x, o.z - h.z);
       if (o.r > h.r * 1.12) {
         const gap = d - o.r - h.r;
@@ -696,12 +710,12 @@ export class Sim {
       if (!o.counted && o.y < -o.h * 0.5) {
         o.counted = true;
         if (h.alive) {
-          h.area += this.gain(h, o); h.eaten++;
+          this.bank(h, this.gain(h, o)); h.eaten++;
           this.events.push({ k: 'eat', obj: o, hole: h });
         }
       }
       if (o.y < -(o.h + pitDepth(h.r) * 0.9) || o.ft > 3) {
-        if (!o.counted && h.alive) { h.area += this.gain(h, o); h.eaten++; this.events.push({ k: 'eat', obj: o, hole: h }); }
+        if (!o.counted && h.alive) { this.bank(h, this.gain(h, o)); h.eaten++; this.events.push({ k: 'eat', obj: o, hole: h }); }
         o.state = 2; o.owner = null;
         const f = o.fit;
         // regrow sooner when the city is thin, so long Endless runs keep food around
@@ -746,7 +760,7 @@ export class Sim {
     for (let i = 0; i < hs.length; i++) {
       const a = hs[i]; if (!a.alive) continue;
       for (let j = i + 1; j < hs.length; j++) {
-        const b = hs[j]; if (!b.alive) continue;
+        const b = hs[j]; if (!b.alive || this.mates(a, b)) continue;
         let big = a, small = b;
         if (b.r > a.r) { big = b; small = a; }
         if (big.r < small.r * 1.15 || small.spawnT > 0) continue;
@@ -762,12 +776,19 @@ export class Sim {
   // the player's hole grows a little faster while it is small (start and after a respawn)
   gain(h, o) { return h.player && h.r < SMALL_R ? o.val * SMALL_BONUS : o.val; }
 
+  bank(h, amt) {
+    h.area += amt; h.pts += amt;
+    if (this.teams && h.team >= 0) this.teams[h.team].score += amt;
+  }
+
+  mates(a, b) { return this.teams !== null && a.team === b.team; }
+
   killHole(small, big) {
     const wasLeader = this.leader === small;
     small.alive = false; small.dying = 0.45; small.eater = big;
     small.respawnT = 3 + this.rand() * 4;
     if (small.player) small.respawnT = 2.5;
-    big.area += small.area * 0.4 + 2;
+    this.bank(big, small.area * 0.4 + 2);
     big.kills++;
     for (const o of this.falling) if (o.owner === small) o.owner = big;
     this.events.push({ k: 'holeEat', hole: big, victim: small, wasLeader });
@@ -893,7 +914,10 @@ export class Sim {
   updateBoard() {
     this.board = this.holes.filter((h) => h.alive).sort((a, b) => b.area - a.area);
     this.leader = this.board[0] || null;
+    if (this.teams) this.teamBoard = [...this.teams].sort((a, b) => b.score - a.score);
   }
+
+  teamRank(idx) { this.updateBoard(); return this.teamBoard.findIndex((t) => t.idx === idx) + 1; }
 
   rankOf(h) {
     this.updateBoard();

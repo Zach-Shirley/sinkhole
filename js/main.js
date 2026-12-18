@@ -153,6 +153,11 @@ function refreshMenu() {
   $('awardCount').textContent = `${got}/${ACH.length}`;
   const b = S.best[bestKey(S.mode, S.diff, S.map)];
   if (daily) { $('bestLine').textContent = 'A new city every day at midnight.'; return; }
+  if (S.mode === 'teams') {
+    $('bestLine').textContent = b ? `Best (${MAP_NAME[S.map]}, ${S.diff}): ${(b.pts || 0).toLocaleString()} pts for your team · ${S.stats.teamWins || 0} team win${S.stats.teamWins === 1 ? '' : 's'}`
+      : `Three teams of ${{ easy: 'five', normal: 'six', hard: 'eight' }[S.diff]}. Teammates can't swallow each other; every bite scores for your side.`;
+    return;
+  }
   $('bestLine').textContent = b ? (S.mode === 'timed'
     ? `Best (${MAP_NAME[S.map]}, ${S.diff}): ${fmtSize(b.size / 2)} · best finish #${b.rank}`
     : `Best (${MAP_NAME[S.map]}, ${S.diff}): ${fmtSize(b.size / 2)} · survived ${fmtTime(b.time)}`) : 'Tip: anything smaller than your hole falls in.';
@@ -226,18 +231,20 @@ function startRound() {
   const daily = S.mode === 'daily' ? dailySpec() : null;
   sim = daily
     ? new Sim({ mode: 'timed', diff: 'normal', map: daily.map, seed: daily.seed, rim: cos.color, traffic: daily.cond.traffic, diffOver: daily.cond.diffOver, bigRivals: daily.cond.bigRivals })
-    : new Sim({ mode: S.mode, diff: S.diff, map: S.map, rim: cos.color });
+    : new Sim({ mode: S.mode === 'teams' ? 'timed' : S.mode, teams: S.mode === 'teams', diff: S.diff, map: S.map, rim: cos.color });
+  const myTeam = sim.teams ? sim.teams[0] : null;
   round_present = new Set(sim.objects.map((o) => o.type));
   R.setSim(sim);
   R.zoom = 1;
-  round = { cos, combo: 0, lastEat: -9, bestCombo: 0, pops: [], trees: 0, carTimes: [], unlocks: [], startStats: { ...S.stats }, patched: 0, daily, wasLeader: false, leaderT: 0, crewOnMe: false, saved: false, eatenBy: null };
+  round = { cos: myTeam ? { id: 'team', color: myTeam.color, glow: true } : cos, teams: !!myTeam, combo: 0, lastEat: -9, bestCombo: 0, pops: [], trees: 0, carTimes: [], unlocks: [], startStats: { ...S.stats }, patched: 0, daily, wasLeader: false, leaderT: 0, crewOnMe: false, saved: false, eatenBy: null };
   state = 'play';
   $('btnDash').classList.toggle('hidden', !isTouch);
   $('timer').classList.toggle('low', false);
   $('timer').classList.toggle('up', sim.mode !== 'timed');
   $('timer').innerHTML = sim.mode === 'timed' ? fmtTime(sim.timeLeft) : '<small>ALIVE</small>0:00';
   const hint = $('hint');
-  hint.innerHTML = isTouch ? 'Drag anywhere to steer · swallow anything smaller than your hole' : 'Point the mouse (or WASD) to steer · swallow anything smaller than your hole';
+  if (myTeam) hint.innerHTML = `You're on <b style="color:${myTeam.color}">${myTeam.name}</b>. Swallow anything smaller, and rival-coloured holes — your team shares every bite.`;
+  else hint.innerHTML = isTouch ? 'Drag anywhere to steer · swallow anything smaller than your hole' : 'Point the mouse (or WASD) to steer · swallow anything smaller than your hole';
   hint.classList.remove('hidden');
   round.hintT = S.hintSeen ? 4 : 7;
   S.hintSeen = true; save(S);
@@ -265,8 +272,14 @@ function endRound() {
   // swallowed right before the bell: you'd respawn at start size, so count that, not an empty hole
   const size = timed ? (p.alive ? p.r : START_R) * 2 : p.peak * 2;
   S.stats.rounds++;
-  if (timed && rank === 1) { S.stats.wins++; unlock('win'); if (sim.diffKey === 'hard') unlock('winHard'); }
-  if (timed && rank <= 3 && round.patched === 0) unlock('getaway');
+  const teams = round.teams, place = teams ? sim.teamRank(0) : 0, myT = teams ? sim.teams[0] : null;
+  const mates = teams ? sim.holes.filter((h) => h.team === 0) : [];
+  if (teams) {
+    if (place === 1) { S.stats.teamWins = (S.stats.teamWins || 0) + 1; unlock('teamwin'); if (mates.every((h) => h.pts <= p.pts)) unlock('carry'); }
+  } else {
+    if (timed && rank === 1) { S.stats.wins++; unlock('win'); if (sim.diffKey === 'hard') unlock('winHard'); }
+    if (timed && rank <= 3 && round.patched === 0) unlock('getaway');
+  }
   const surv = sim.t;
   let newBest = false;
   if (round.daily) {
@@ -279,21 +292,31 @@ function endRound() {
     unlock('daily');
     if (D.streak >= 3) unlock('streak3');
   } else {
-    const key = bestKey(sim.mode, sim.diffKey, sim.map);
+    const key = bestKey(teams ? 'teams' : sim.mode, sim.diffKey, sim.map);
     const prev = S.best[key];
+    if (teams) {
+      const pts = Math.round(p.pts);
+      if (!prev || pts > (prev.pts || 0)) newBest = pts > 0;
+      S.best[key] = { size: Math.max(size, prev?.size || 0), pts: Math.max(pts, prev?.pts || 0), place: Math.min(place, prev?.place || 9) };
+    } else {
     if ((!prev || size > prev.size) && size > START_R * 2 + 0.05) { newBest = true; }
     S.best[key] = {
       size: Math.max(size, prev?.size || 0),
       rank: Math.min(timed ? rank : 99, prev?.rank || 99),
       time: Math.max(timed ? 0 : surv, prev?.time || 0),
     };
+    }
   }
   S.stats.bestSize = Math.max(S.stats.bestSize, p.peak * 2);
   save(S);
   audio.bell();
   $('hud').classList.add('hidden');
   $('over').classList.remove('hidden');
-  if (timed) {
+  if (teams) {
+    const win = sim.teamBoard[0];
+    $('overTitle').textContent = place === 1 ? `🏆 ${myT.name} team wins!` : `${myT.name} team finished ${place === 2 ? '2nd' : '3rd'}`;
+    $('overSub').textContent = `${myT.name} banked ${Math.round(myT.score).toLocaleString()} pts` + (place === 1 ? `, ahead of ${sim.teamBoard[1].name} (${Math.round(sim.teamBoard[1].score).toLocaleString()}).` : `; ${win.name} won with ${Math.round(win.score).toLocaleString()}.`);
+  } else if (timed) {
     $('overTitle').textContent = rank === 1 ? '🏆 Biggest at the bell!' : `Time! You finished #${rank}`;
     const top = sim.board[0];
     $('overSub').textContent = rank === 1 ? `Out of ${sim.holes.length} holes on ${sim.diffKey}.` : `${top.name} won at ${fmtSize(top.r)}.`;
@@ -303,7 +326,13 @@ function endRound() {
     $('overSub').textContent = `${round.eatenBy || 'A bigger hole'} got you after ${fmtTime(surv)}.`;
   }
   const eaten = S.stats.eaten - round.startStats.eaten, rivals = S.stats.rivals - round.startStats.rivals;
-  $('overStats').innerHTML = `
+  $('overStats').innerHTML = teams ? `
+    <div><b>${Math.round(p.pts).toLocaleString()}</b>your points${newBest ? ' · best!' : ''}</div>
+    <div><b>${Math.round(100 * p.pts / Math.max(1, myT.score))}%</b>of your team's haul</div>
+    <div><b>#${[...mates].sort((a, b) => b.pts - a.pts).indexOf(p) + 1}</b>on your team</div>
+    <div><b>${eaten}</b>things swallowed</div>
+    <div><b>${rivals}</b>rivals swallowed</div>
+    <div><b>${fmtSize(size / 2)}</b>final size</div>` : `
     <div><b>${fmtSize(size / 2)}</b>${timed ? 'final size' : 'peak size'}${newBest ? ' · best!' : ''}</div>
     <div><b>${eaten}</b>things swallowed</div>
     <div><b>${rivals}</b>rivals swallowed</div>
@@ -400,6 +429,17 @@ function updateHud(dt) {
     boardT = 0.3;
     const b = sim.board;
     const myRank = b.indexOf(p);
+    if (round.teams) {
+      const tb = [...sim.teams].sort((x, y) => y.score - x.score);
+      const rows = tb.map((t, i) => `<div class="r ${t.idx === 0 ? 'me' : ''}"><span>${i + 1}.</span><span class="n"><i class="tdot" style="background:${t.color}"></i>${t.name}${i === 0 ? ' 👑' : ''}</span><span class="s">${Math.round(t.score).toLocaleString()}</span></div>`);
+      rows.push(`<div class="sep"></div><div class="r me"><span></span><span class="n">${esc(p.name)}</span><span class="s">${Math.round(p.pts).toLocaleString()} pts</span></div>`);
+      $('board').innerHTML = rows.join('');
+      $('sizeTxt').textContent = p.alive ? fmtSize(p.r) : '—';
+      const next = TIERS.find((t) => t.r > p.r && round_present.has(t.id));
+      $('nextTxt').textContent = p.alive && next ? `next: ${next.label} at ${fmtSize(next.r)}` : '';
+      const pl = tb.findIndex((t) => t.idx === 0) + 1;
+      $('rankTxt').textContent = `${sim.teams[0].name} ${pl === 1 ? '1st' : pl === 2 ? '2nd' : '3rd'}`;
+    } else {
     const rows = b.slice(0, 5).map((h, i) => `<div class="r ${h === p ? 'me' : ''}"><span>${i + 1}.</span><span class="n">${i === 0 ? '👑 ' : ''}${esc(h.name)}</span><span class="s">${fmtSize(h.r)}</span></div>`);
     if (myRank >= 5) rows.push(`<div class="sep"></div><div class="r me"><span>${myRank + 1}.</span><span class="n">${esc(p.name)}</span><span class="s">${fmtSize(p.r)}</span></div>`);
     if (myRank < 0) rows.push(`<div class="sep"></div><div class="r me"><span>–</span><span class="n">${esc(p.name)}</span><span class="s">respawning</span></div>`);
@@ -408,6 +448,7 @@ function updateHud(dt) {
     const next = TIERS.find((t) => t.r > p.r && round_present.has(t.id));
     $('nextTxt').textContent = p.alive && next ? `next: ${next.label} at ${fmtSize(next.r)}` : '';
     $('rankTxt').textContent = myRank >= 0 ? `#${myRank + 1} of ${b.length}` : '';
+    }
   }
   const chasing = sim.crews.some((c) => c.target === p && c.state === 'chase');
   $('crewWarn').classList.toggle('hidden', !chasing);
