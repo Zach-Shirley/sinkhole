@@ -243,6 +243,7 @@ function startRound() {
   $('timer').classList.toggle('low', false);
   $('timer').classList.toggle('up', sim.mode !== 'timed');
   $('chain').classList.toggle('hidden', !sim.rush);
+  hudRectsT = 0;
   $('timer').innerHTML = sim.mode === 'timed' ? fmtTime(sim.timeLeft) : '<small>ALIVE</small>0:00';
   const hint = $('hint');
   if (myTeam) hint.innerHTML = `You're on <b style="color:${myTeam.color}">${myTeam.name}</b>. Swallow anything smaller, and rival-coloured holes — your team shares every bite.`;
@@ -523,6 +524,7 @@ function drawPops(dt) {
 }
 
 let lastLabelT = performance.now();
+let hudRects = [], hudRectsT = 0;
 function drawLabels() {
   const nowT = performance.now(), ldt = Math.min(0.1, (nowT - lastLabelT) / 1000); lastLabelT = nowT;
   const w = innerWidth, h = innerHeight;
@@ -532,6 +534,8 @@ function drawLabels() {
   if (!show) return;
   ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
   const p = sim.player;
+  // HUD panels (board, timer, chain meter, buttons): names that slide under them fade right down
+  if (!(nowT < hudRectsT)) { hudRectsT = nowT + 300; hudRects = ['board', 'timer', 'chain', 'topbtns'].map((id) => $(id)).filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()); }
   for (const ho of sim.holes) {
     if (!ho.alive) continue;
     R.project(ho.x, 0, ho.z - ho.r * 1.1, lp);
@@ -540,10 +544,13 @@ function drawLabels() {
     const fs = Math.max(11, Math.min(18, 11 + ho.r * 0.4));
     ctx2.font = `800 ${fs}px system-ui, sans-serif`;
     const label = (sim.leader === ho ? '👑 ' : '') + (ho.player ? 'You' : ho.name);
+    const tw = ctx2.measureText(label).width / 2, ty = lp.y - 6;
+    ctx2.globalAlpha = hudRects.some((b) => lp.x + tw > b.left && lp.x - tw < b.right && ty + fs / 2 > b.top && ty - fs / 2 < b.bottom) ? 0.18 : 1;
     ctx2.lineWidth = 3.5; ctx2.strokeStyle = 'rgba(10,4,6,0.75)';
-    ctx2.strokeText(label, lp.x, lp.y - 6);
+    ctx2.strokeText(label, lp.x, ty);
     ctx2.fillStyle = ho.player ? '#ffd6da' : big ? '#ff8a8a' : small ? '#b6f5a8' : '#ffffff';
-    ctx2.fillText(label, lp.x, lp.y - 6);
+    ctx2.fillText(label, lp.x, ty);
+    ctx2.globalAlpha = 1;
   }
   // offscreen crew arrows
   for (const c of sim.crews) {

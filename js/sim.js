@@ -96,7 +96,7 @@ const BOT_RIMS = ['#8d99a6', '#a88a6a', '#7f9c7a', '#9b7fa0', '#6f8fb0', '#b07a6
 export const DIFFS = {
   easy: { bots: 18, skill: [0.2, 0.55], aggr: 0.25, crewEvery: 30, crewMax: 1, crewSpeed: 11 },
   normal: { bots: 26, skill: [0.35, 0.8], aggr: 0.45, crewEvery: 22, crewMax: 2, crewSpeed: 12.5 },
-  hard: { bots: 36, skill: [0.5, 0.95], aggr: 0.58, crewEvery: 15, crewMax: 3, crewSpeed: 14 },
+  hard: { bots: 36, skill: [0.5, 0.95], aggr: 0.48, crewEvery: 15, crewMax: 3, crewSpeed: 14 },
 };
 // per-map tuning: Harbour Normal ran a little harder than City Normal (Endless bot-player medians ~165 s vs ~200 s, 120 seeds each)
 export const MAPS = ['city', 'harbour', 'fair', 'airport'];
@@ -573,7 +573,7 @@ export class Sim {
       this.usedNames.delete(h.name);
       h.name = this.pickName();
       const [a, b] = this.diff.skill;
-      h.skill = a + (b - a) * this.rand();
+      if (!h.fixedSkill) h.skill = a + (b - a) * this.rand();
       if (this.mode === 'endless' && this.rand() < 0.35) this.setR(h, 2 + this.rand() * 3);
     }
     h.eaten = 0; h.kills = 0; h.bornAt = this.t; h.patched = 0;
@@ -656,7 +656,7 @@ export class Sim {
   steerBot(h, dt) {
     h.think -= dt;
     if (h.think <= 0) {
-      h.think = 0.75 - 0.5 * h.skill + this.rand() * 0.2;
+      h.think = (0.75 - 0.5 * h.skill) + this.rand() * 0.2;
       this.botThink(h);
     }
     if (h.goal === 'chase' && h.prey && h.prey.alive) {
@@ -668,27 +668,37 @@ export class Sim {
     const wob = Math.sin(h.wob * 1.7) * (0.35 - 0.25 * h.skill);
     const cs = Math.cos(wob), sn = Math.sin(wob);
     const rx = dx * cs - dz * sn, rz = dx * sn + dz * cs;
-    const mag = h.goal === 'food' ? Math.min(1, d / 3 + 0.25) : 1;
+    // careless holes ease off as they reach their food; sharp ones keep full speed through it
+    const mag = h.goal === 'food' ? Math.min(1, d / 3 + 0.25 + 0.75 * h.skill * h.skill) : 1;
     if (d > 0.2) this.applyMove(h, rx / d, rz / d, mag, dt); else this.applyMove(h, 0, 0, 0, dt);
   }
 
   botThink(h) {
     const s = h.skill;
     const sense = 10 + 16 * s + h.r * 2.5;
-    let fx = 0, fz = 0, threat = false, closeThreat = false;
+    let fx = 0, fz = 0, threat = false, closeThreat = false, dashNow = false, away = null;
     let prey = null, preyScore = 0;
     for (const o of this.holes) {
       if (o === h || !o.alive || this.mates(o, h)) continue;
       const d = Math.hypot(o.x - h.x, o.z - h.z);
       if (o.r > h.r * 1.12) {
         const gap = d - o.r - h.r;
-        if (gap < sense * 0.6 && this.rand() < 0.45 + 0.55 * s) {
+        // careless holes notice a bigger one late; sharp ones keep a wide berth
+        // a sharp hole only gives way to a bigger one that is coming for it or about to touch it
+        const hunting = o.goal === 'chase' && o.prey === h;
+        const coming = hunting || o.player || gap < 3 + 4 * s + speedOf(o.r) * 0.8;
+        if (s > 0.6 && !coming) continue;
+        if (gap < sense * (0.25 + 0.5 * s) && this.rand() < 0.3 + 0.7 * s) {
           const w = 1 / Math.max(1, gap + 2);
           fx += (h.x - o.x) / (d || 1) * w; fz += (h.z - o.z) / (d || 1) * w;
-          threat = true; if (gap < 4) closeThreat = true;
+          threat = true; if (gap < 4) dashNow = true; if (gap < 4 + speedOf(o.r) * (hunting ? 1 : 0.6)) closeThreat = true;
         }
       } else if (h.r > o.r * 1.18 && d < sense * 1.3 && o.spawnT <= 0) {
-        const sc = o.area / (d + 5);
+        // sharp hunters weigh how quickly they can close the gap (bigger holes are faster)
+        // and skip crumbs: a sharp hole won't chase a hole worth less than a fifth of its own size
+        if (o.area < h.area * 0.2 * s * s) continue;
+        const close = Math.max(0.5, speedOf(h.r) - speedOf(o.r) * 0.8);
+        const sc = o.area / (d + 5) * (1 - s * s) + s * s * o.area / (2 + d / close);
         if (sc > preyScore) { preyScore = sc; prey = o; }
       }
     }
@@ -706,13 +716,18 @@ export class Sim {
       if (h.x > wall) fx -= 0.3; if (h.x < -wall) fx += 0.3;
       if (h.z > wall) fz -= 0.3; if (h.z < -wall) fz += 0.3;
       const l = Math.hypot(fx, fz) || 1;
+      // a sharp hole keeps eating while it backs off: it only picks food on the far side of the threat
+      if (!closeThreat && s > 0.5 ) { away = [fx / l, fz / l]; }
+      else {
       h.goal = 'flee'; h.prey = null;
       h.tx = h.x + fx / l * 25; h.tz = h.z + fz / l * 25;
-      if (closeThreat && s > 0.55) this.tryDash(h);
+      if (dashNow && s > 0.55) this.tryDash(h);
       return;
+      }
     }
     // grace period: nobody goes hole-hunting in the first 15 s, so a new player can find their feet
-    if (prey && this.t >= GRACE && this.rand() < h.aggr) {
+    // skill also means seizing a good chance: a sharp hole hunts more often
+    if (prey && !away && this.t >= GRACE && this.rand() < h.aggr + 0.3 * s * s - 0.05) {
       h.goal = 'chase'; h.prey = prey;
       const d = Math.hypot(prey.x - h.x, prey.z - h.z);
       if (d < h.r + 6 && s > 0.6 && h.r > prey.r * 1.3) this.tryDash(h);
@@ -720,22 +735,40 @@ export class Sim {
     }
     // food
     h.goal = 'food'; h.prey = null;
-    const R = Math.min(sense, 40);
+    const R = Math.min(sense, 40 + 30 * s);
     const c0x = Math.max(0, ((h.x - R + HALF) / CELL) | 0), c1x = Math.min(GN - 1, ((h.x + R + HALF) / CELL) | 0);
     const c0z = Math.max(0, ((h.z - R + HALF) / CELL) | 0), c1z = Math.min(GN - 1, ((h.z + R + HALF) / CELL) | 0);
     const lim = h.r * FIT_RATIO;
     let best = null, bestS = 0;
     const noise = 1 - s;
+    // route choice: a sharp hole heads for the richest patch (sum of what fits in each grid cell),
+    // a careless one for whatever single thing looks best. In Rush it also stays within reach of
+    // its live chain.
+    const chainLeft = this.rush ? RUSH_GAP - (this.t - (h.chainT ?? -9)) : 0;
+    const reach = chainLeft > 0 ? speedOf(h.r) * chainLeft + h.r : Infinity;
+    const cw = s * s;
     for (let cz = c0z; cz <= c1z; cz++) for (let cx = c0x; cx <= c1x; cx++) {
+      let cellV = 0, cb = null, cbS = 0;
       for (const o of this.grid[cz * GN + cx]) {
         if (o.state !== 0 || o.fit >= lim) continue;
         const d = Math.hypot(o.x - h.x, o.z - h.z);
+        cellV += o.val;
         let sc = o.val / (d + 3);
         if (noise > 0) sc *= 1 - noise * 0.7 * this.rand();
-        if (sc > bestS) { bestS = sc; best = o; }
+        if (d > reach) sc *= 1 - 0.8 * s;
+        // stick with the current target rather than dithering between near-equal ones
+        if (o === h.food) sc *= 1 + 0.6 * s;
+        if (away && (o.x - h.x) * away[0] + (o.z - h.z) * away[1] < 0.3 * d) sc *= 0.05;
+        if (sc > cbS) { cbS = sc; cb = o; }
       }
+      if (!cb) continue;
+      const dc = Math.hypot(cb.x - h.x, cb.z - h.z);
+      let sc = cbS * (1 - cw) + cw * cellV / (dc + 6) * (dc > reach ? 1 - 0.8 * s : 1);
+      if (sc > bestS) { bestS = sc; best = cb; }
     }
+    h.food = best;
     if (best) { h.tx = best.x; h.tz = best.z; }
+    else if (away) { h.goal = 'flee'; h.tx = h.x + away[0] * 25; h.tz = h.z + away[1] * 25; }
     else {
       // wander toward the middle-ish
       h.tx = h.x + (this.rand() - 0.5) * 60 - h.x * 0.2;
