@@ -362,9 +362,10 @@ export class Sim {
     if (air) {
       // two airliners taxi the runway, half a lap apart
       const rz = blockOrigin(7) + BLOCK / 2;
-      for (const x of [-HALF * 0.6, HALF * 0.4]) {
+      // each keeps to its own half of the runway and turns around at the ends, so they never meet
+      for (const [x, a0, a1] of [[-HALF * 0.5, -HALF + 14, -14], [HALF * 0.5, 14, HALF - 14]]) {
         const o = P(T.airliner, x, rz, Math.PI / 2, false);
-        if (o) this.addMover(o, 'x', 5, -HALF - 14, HALF + 14, true);
+        if (o) { this.addMover(o, 'x', 5, a0, a1, false); o.mover.turnT = 4; }
       }
     }
     for (let k = 0; k <= N; k++) {
@@ -375,17 +376,20 @@ export class Sim {
         for (let q = 0; q < n; q++) {
           const dir = R() < 0.5 ? 1 : -1;
           const lane = c + dir * 1.8 * (vertical ? 1 : -1);
-          const along = -HALF + R() * SIZE;
+          // at the airport north-south traffic stops short of the runway and U-turns at the taxiway
+          const zEnd = air && vertical ? roadCenter(7) : HALF;
+          const along = -HALF + R() * (zEnd + HALF);
           const ty = R() < 0.12 ? T.bus : R() < 0.85 ? T.car : T.van;
           const x = vertical ? lane : along, z = vertical ? along : lane;
           const rot = vertical ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
           let o = P(ty, x, z, rot, true);
           // rush hour: extra cars retry a few spots instead of giving up on the first overlap
           for (let tries = 0; !o && q > 0 && this.traffic > 1 && tries < 6; tries++) {
-            const al = -HALF + R() * SIZE;
+            const al = -HALF + R() * (zEnd + HALF);
             o = P(ty, vertical ? lane : al, vertical ? al : lane, rot, true);
           }
-          if (o) this.addMover(o, vertical ? 'z' : 'x', dir * (6 + R() * 3), -HALF - 4, HALF + 4, true);
+          if (o && air && vertical) { this.addMover(o, 'z', dir * (6 + R() * 3), -HALF + 3, zEnd, false); o.mover.mid = c; }
+          else if (o) this.addMover(o, vertical ? 'z' : 'x', dir * (6 + R() * 3), -HALF - 4, HALF + 4, true);
         }
       }
     }
@@ -470,13 +474,23 @@ export class Sim {
     for (const o of this.movers) {
       if (o.state !== 0) continue;
       const m = o.mover;
+      if (m.turn > 0) {
+        // pivoting in place at the end of its run (airliners)
+        m.turn = Math.max(0, m.turn - dt);
+        o.rot = m.rot0 + Math.PI * (1 - m.turn / m.turnT);
+        if (m.turn === 0) o.rot = m.axis === 'x' ? (m.v > 0 ? Math.PI / 2 : -Math.PI / 2) : (m.v > 0 ? 0 : Math.PI);
+        continue;
+      }
       let p = (m.axis === 'x' ? o.x : o.z) + m.v * dt;
       if (m.wrap) {
         if (p > m.a1) p = m.a0; else if (p < m.a0) p = m.a1;
         // slow down behind a hole that is too big to cross? no: cars happily drive into holes
       } else if (p > m.a1 || p < m.a0) {
         m.v = -m.v; p = Math.max(m.a0, Math.min(m.a1, p));
-        o.rot = m.axis === 'x' ? (m.v > 0 ? Math.PI / 2 : -Math.PI / 2) : (m.v > 0 ? 0 : Math.PI);
+        if (m.turnT) { m.turn = m.turnT; m.rot0 = o.rot; }
+        else o.rot = m.axis === 'x' ? (m.v > 0 ? Math.PI / 2 : -Math.PI / 2) : (m.v > 0 ? 0 : Math.PI);
+        // road traffic U-turns into the opposite lane
+        if (m.mid !== undefined) { if (m.axis === 'z') o.x = 2 * m.mid - o.x; else o.z = 2 * m.mid - o.z; }
       }
       if (!m.wrap && o.rotSet !== true) { o.rot = m.axis === 'x' ? (m.v > 0 ? Math.PI / 2 : -Math.PI / 2) : (m.v > 0 ? 0 : Math.PI); o.rotSet = true; }
       if (m.axis === 'x') o.x = p; else o.z = p;
@@ -783,6 +797,13 @@ export class Sim {
         o.respawnAt = this.t + thin * (f < 1 ? 10 + this.rand() * 8 : f < 4 ? 20 + this.rand() * 15 : 45 + this.rand() * 30);
         // object goes back to its home spot when it regrows
         o.x = o.hx; o.z = o.hz; this.moveCell(o);
+        const m = o.mover;
+        if (m && !m.wrap) {
+          // back home: face the way its home lane runs, and finish any half-done turn
+          if (m.mid !== undefined) m.v = Math.abs(m.v) * (m.axis === 'z' ? Math.sign(o.x - m.mid) : -Math.sign(o.z - m.mid));
+          m.turn = 0;
+          o.rot = m.axis === 'x' ? (m.v > 0 ? Math.PI / 2 : -Math.PI / 2) : (m.v > 0 ? 0 : Math.PI);
+        }
         this.gone.push(o);
         this.events.push({ k: 'gone', obj: o });
       } else keep.push(o);

@@ -344,7 +344,9 @@ function addCutaway(mat, U) {
     // widens toward the camera (a cone), so a rooftop right under the camera clears the whole screen edge
     float Rc = r * 1.15 + 2.5 + 0.3 * max(0.0, distance(uCutCam, tg) - tq);
     float Rr = r + 0.6 + (Rc - r - 0.6) * smoothstep(1.0, 10.0, vCutW.y);
-    float a = (1.0 - smoothstep(Rr * 0.75, Rr, d)) * smoothstep(0.9, 1.6, vCutW.y) * smoothstep(-r, 1.0 - r, vCutW.z - tg.z);
+    // low parts stay (cars, people near the line), except anything standing right over the hole itself
+    float over = 1.0 - smoothstep(r * 0.9, r + 0.6, length(vCutW.xz - tg.xz));
+    float a = (1.0 - smoothstep(Rr * 0.75, Rr, d)) * max(smoothstep(0.9, 1.6, vCutW.y) * smoothstep(-r, 1.0 - r, vCutW.z - tg.z), over);
     float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     if (a > ign * 0.96 + 0.02) discard;
   }`);
