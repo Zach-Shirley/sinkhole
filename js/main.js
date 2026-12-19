@@ -1,4 +1,4 @@
-import { Sim, TYPES, T, ROUND_TIME, DIFFS, HALF, FIT_RATIO, START_R, RUSH_GAP, rushMult } from './sim.js';
+import { Sim, TYPES, T, ROUND_TIME, DIFFS, HALF, FIT_RATIO, START_R, RUSH_GAP, rushMult, SOFT_R } from './sim.js';
 import { Renderer } from './render.js';
 import { Audio } from './audio.js';
 import { ACH, COS, load, save, cosUnlocked, dailySpec, dayKey, prevDayKey } from './meta.js';
@@ -196,7 +196,7 @@ function openSheet(kind) {
       <p><b>Dash.</b> ${isTouch ? 'The DASH button' : 'Space, Shift or right-click'} gives a burst of speed for a sliver of your size.</p>
       <p><b>Road crews.</b> The city sends repair trucks after whoever is in 1st place. A truck patches the first hole it reaches and shrinks it by a fifth. Lead it over a rival and they get patched instead.</p>
       <p><b>Maps.</b> City has a downtown of skyscrapers. Harbour has an old town, a market square, warehouses, boatyards and container docks with cranes and a lighthouse on the quay. Funfair has game stalls, teacups, carousels, drop towers, roller coasters, Ferris wheels and a castle in the middle. Airport has suitcases, baggage carts, helicopters, business jets, hangars, a control tower, terminals and airliners at the gates and taxiing down the runway.</p>
-      <p><b>Modes.</b> Round: biggest hole at the bell wins; if you're swallowed you respawn small. Rush: a 1:30 round where food regrows fast and quick chains of swallows multiply what you gain, up to ×2 (the bar shows how long until your chain breaks). Endless: one life, see how big you get. Daily: one 2:30 round on today's city, with the same rivals and a condition of the day (rush hour, roadworks, big rivals…) for everyone; it changes at midnight.</p>
+      <p><b>Modes.</b> Round: biggest hole at the bell wins; if you're swallowed you respawn small. Rush: a 1:30 round where food regrows fast and quick chains of swallows multiply what you gain, up to ×2 (the bar shows how long until your chain breaks). Endless: one life, see how big you get. There is no size limit: a hole that grows until it touches all four edges of the map at once swallows the town and wins. Daily: one 2:30 round on today's city, with the same rivals and a condition of the day (rush hour, roadworks, big rivals…) for everyone; it changes at midnight.</p>
       <p>${isTouch ? '' : 'P or Esc pauses, M mutes.'}</p></div>`;
   }
 }
@@ -265,6 +265,18 @@ function toMenu() {
   $('pause').classList.add('hidden'); $('over').classList.add('hidden'); $('hud').classList.add('hidden');
   $('menu').classList.remove('hidden');
   refreshMenu();
+}
+
+// under the size pill: the next thing that will fit, or once nothing is left to unlock, how close you are to filling the map
+function nextLine(p, next) {
+  if (!p.alive) return '';
+  if (p.r > SOFT_R * 0.9) {
+    // the circle must reach all four edges, so it is the edge farthest from the centre that counts
+    const need = HALF + Math.max(Math.abs(p.x), Math.abs(p.z));
+    const pct = Math.min(99, Math.floor(100 * p.r / need));
+    return `wall to wall: ${pct}%` + (Math.max(Math.abs(p.x), Math.abs(p.z)) > HALF * 0.25 ? (innerWidth < 520 ? ' · go central' : ' · head for the middle') : '');
+  }
+  return next ? `next: ${next.label} at ${fmtSize(next.r)}` : '';
 }
 
 function endRound() {
@@ -438,6 +450,8 @@ function checkProgress(dt) {
 let boardT = 0;
 function updateHud(dt) {
   const p = sim.player;
+  // once, the first time you pass the old 92 m limit: say what you are growing toward now
+  if (p.alive && p.r > SOFT_R && !round.wallTold) { round.wallTold = true; toast('🌍 No size limit', 'Touch all four edges of the map at once to swallow the town.'); }
   if (sim.rush) {
     const ch = $('chain'), m = sim.chainOf(p), left = Math.max(0, RUSH_GAP - (sim.t - (p.chainT ?? -9))) / RUSH_GAP;
     ch.querySelector('b').textContent = '×' + m.toFixed(1);
@@ -459,7 +473,7 @@ function updateHud(dt) {
       $('board').innerHTML = rows.join('');
       $('sizeTxt').textContent = p.alive ? fmtSize(p.r) : '—';
       const next = TIERS.find((t) => t.r > p.r && round_present.has(t.id));
-      $('nextTxt').textContent = p.alive && next ? `next: ${next.label} at ${fmtSize(next.r)}` : '';
+      $('nextTxt').textContent = nextLine(p, next);
       const pl = tb.findIndex((t) => t.idx === 0) + 1;
       $('rankTxt').textContent = `${sim.teams[0].name} ${pl === 1 ? '1st' : pl === 2 ? '2nd' : '3rd'}`;
     } else {
@@ -469,7 +483,7 @@ function updateHud(dt) {
     $('board').innerHTML = rows.join('');
     $('sizeTxt').textContent = p.alive ? fmtSize(p.r) : '—';
     const next = TIERS.find((t) => t.r > p.r && round_present.has(t.id));
-    $('nextTxt').textContent = p.alive && next ? `next: ${next.label} at ${fmtSize(next.r)}` : '';
+    $('nextTxt').textContent = nextLine(p, next);
     $('rankTxt').textContent = myRank >= 0 ? `#${myRank + 1} of ${b.length}` : '';
     }
   }
